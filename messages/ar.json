@@ -408,7 +408,7 @@
     "finishSession": "أنهِ",
     "prefillNote": "كل خانة تُفتح بالوزن والتكرارات التي رفعتها فعلًا في المرة الماضية.",
     "firstMovementBody": "اختر حركتك الأولى. المس رقم المجموعة لحظة انتهائك منها — تُعلَّم منجزة، ويبدأ مؤقّت راحتك، وتُفتح المجموعة التالية. أنت تكتب الوزن والتكرارات فقط؛ الباقي يُقاس من الفاصل بين تلك اللمسات.",
-    "suggestionNote": "بناءً على ما دربته مؤخرًا. الأوزان تُترك فارغة — أنت من يحدّدها.",
+    "suggestionNote": "الحركات ونطاقات التكرار من المدرّب. الأوزان محسوبة من أفضل رفعاتك وهدفك — عدّل أيًّا منها.",
     "sessionNotes": "ملاحظات الحصة",
     "restTargetFailed": "لم تُحفظ الراحة المستهدفة",
     "saveWorkoutFailed": "تعذّر حفظ الحصة",
@@ -435,7 +435,11 @@
     "startWeightAria": "وزن البداية لـ{name} بالكيلوغرام",
     "exerciseCount": "{count, plural, zero {# تمرين} one {تمرين واحد} two {تمرينان} few {# تمارين} many {# تمرينًا} other {# تمرين}}",
     "setCount": "{count, plural, zero {# مجموعة} one {مجموعة واحدة} two {مجموعتان} few {# مجموعات} many {# مجموعة} other {# مجموعة}}",
-    "lastPerformed": "آخر مرة {date}"
+    "lastPerformed": "آخر مرة {date}",
+    "loadBasis": "{pct}% من أفضل أداء لك",
+    "loadAdjusted": "{pct} — {reason}",
+    "loadAdjustedNoReason": "تعديل من المدرّب",
+    "loadUnknown": "لا سجلّ بعد — حدّد الوزن بنفسك"
   },
   "analytics": {
     "eyebrow": "التحليلات",

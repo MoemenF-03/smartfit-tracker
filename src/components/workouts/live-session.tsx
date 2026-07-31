@@ -22,7 +22,7 @@ import {
   getTemplatePrefill,
   saveWorkoutTemplate,
 } from "@/app/(app)/workouts/templates/actions";
-import type { TrainingSuggestion } from "@/lib/ai/coach";
+import type { LoadedTrainingSuggestion } from "@/lib/ai/coach";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
@@ -36,6 +36,7 @@ import {
 import { useRestTimer } from "@/hooks/use-rest-timer";
 import { mergeExercisePool, normalizeExerciseKey } from "@/lib/exercise-key";
 import { formatDayTick, formatDuration, formatNumber } from "@/lib/format";
+import { repsFromTarget } from "@/lib/training-load";
 import { SESSION_TEMPLATES } from "@/lib/reference-data";
 import { resolveRestTarget } from "@/lib/rest";
 import type { PrefillExercise, TemplatePrefill, TemplateSummary } from "@/lib/types";
@@ -61,6 +62,13 @@ interface DraftSet {
   restAuto: boolean;
   /** Weight/reps came from a previous session, not from today. Rendered muted. */
   carried: boolean;
+  /**
+   * The weight was proposed by the coach — computed from this lifter's own
+   * estimated 1RM, never lifted. Distinct from `carried`, which is a memory of
+   * something that actually happened; this is a suggestion about something that
+   * has not. Both render dim, and both clear the moment the box is touched.
+   */
+  suggested: boolean;
 }
 
 interface DraftExercise {
@@ -93,6 +101,7 @@ const newSet = (previous?: DraftSet): DraftSet => ({
   doneAt: null,
   // The copied numbers are exactly as carried as the ones they came from.
   carried: previous?.carried ?? false,
+  suggested: previous?.suggested ?? false,
 });
 
 /**
@@ -143,6 +152,9 @@ function draftFromPrefill(prefill: TemplatePrefill | null): DraftExercise[] {
       restAuto: false,
       doneAt: null,
       carried: set.carried,
+      // A template seed is a plan the lifter wrote themselves, not a coach's
+      // proposal — it renders as an ordinary value.
+      suggested: false,
     })),
   }));
 }
@@ -172,6 +184,11 @@ function recordedRest(set: DraftSet, next: DraftSet | undefined): number {
     return Math.max(0, Math.round((next.doneAt - set.doneAt) / 1000));
   }
   return Math.max(0, Math.round(Number(set.rest) || 0));
+}
+
+/** "+5%" / "−5%". The sign is the whole message, so it is never dropped. */
+function formatSignedPct(pct: number): string {
+  return `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`;
 }
 
 /** Most-repeated rep count across the scored sets; ties go to the earliest. */
@@ -236,7 +253,7 @@ export function LiveSession({
 
   const [query, setQuery] = useState("");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [plan, setPlan] = useState<TrainingSuggestion | null>(null);
+  const [plan, setPlan] = useState<LoadedTrainingSuggestion | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planning, startPlanning] = useTransition();
   const [applying, startApplying] = useTransition();
@@ -353,11 +370,17 @@ export function LiveSession({
   }
 
   /**
-   * Turn a suggested session into editable draft rows. Reps are pre-filled from
-   * the target ("6-8" → 6) but weight is deliberately left blank: only the
-   * lifter knows what they're actually loading today.
+   * Turn a suggested session into editable draft rows.
+   *
+   * Reps come from the top of the target range ("6-8" → 8) and the weight from
+   * that same rep count, so the two boxes always describe one coherent set. A
+   * movement with no logged history gets a blank weight rather than a guess —
+   * `load` is null in that case and there is nothing honest to prefill.
+   *
+   * Every prefilled weight is marked `suggested`, which renders it dim and
+   * clears on first edit. Nothing here is a claim that a set was performed.
    */
-  function applyPlan(suggestion: TrainingSuggestion) {
+  function applyPlan(suggestion: LoadedTrainingSuggestion) {
     setExercises((current) => [
       ...current,
       ...suggestion.exercises
@@ -366,7 +389,8 @@ export function LiveSession({
             !current.some((e) => e.name.toLowerCase() === exercise.name.toLowerCase()),
         )
         .map((exercise) => {
-          const targetReps = exercise.reps.match(/\d+/)?.[0] ?? "";
+          const targetReps = repsFromTarget(exercise.reps);
+          const weight = exercise.load ? String(exercise.load.weightKg) : "";
           return {
             id: uid(),
             name: exercise.name,
@@ -375,12 +399,13 @@ export function LiveSession({
             targetRestSeconds: 0,
             sets: Array.from({ length: Math.max(1, exercise.sets) }, () => ({
               id: uid(),
-              reps: targetReps,
-              weight: "",
+              reps: targetReps > 0 ? String(targetReps) : "",
+              weight,
               rest: "",
               restAuto: false,
               doneAt: null,
               carried: false,
+              suggested: weight !== "",
             })),
           };
         }),
@@ -504,8 +529,10 @@ export function LiveSession({
                   ? {
                       ...set,
                       ...patch,
-                      // Touching a box makes it today's number, not a memory.
+                      // Touching a box makes it today's number, not a memory
+                      // and not a proposal.
                       carried: false,
+                      suggested: false,
                       // A typed rest stops being a measurement, so finish()
                       // stops deriving it from the timestamps.
                       restAuto: patch.rest === undefined ? set.restAuto : false,
@@ -765,6 +792,7 @@ export function LiveSession({
                           label={tw("setWeightAria", { n: index + 1 })}
                           step="0.5"
                           carried={set.carried}
+                          suggested={set.suggested}
                         />
                         <SetInput
                           value={set.reps}
@@ -923,13 +951,41 @@ export function LiveSession({
                   </Button>
                 </div>
 
-                <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
+                <ul className="mt-3 space-y-2.5 border-t border-line pt-3">
                   {plan.exercises.map((exercise) => (
-                    <li key={exercise.name} className="flex items-baseline justify-between gap-3">
-                      <span className="text-[12.5px] text-fg">{exercise.name}</span>
-                      <span className="sf-tabular shrink-0 font-mono text-[11px] text-fg-faint">
-                        {exercise.sets} × {exercise.reps}
-                      </span>
+                    <li key={exercise.name}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[12.5px] text-fg">{exercise.name}</span>
+                        <span className="sf-tabular shrink-0 font-mono text-[11px] text-fg-faint">
+                          {exercise.sets} × {exercise.reps}
+                          {exercise.load && (
+                            <span className="text-volt"> · {exercise.load.weightKg} kg</span>
+                          )}
+                        </span>
+                      </div>
+
+                      {/* Where the number came from, so it can be argued with.
+                          A load with no provenance is just an instruction. */}
+                      {exercise.load ? (
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-fg-faint">
+                          {tw("loadBasis", { pct: exercise.load.pctOfE1rm })}
+                          {exercise.load.adjustPct !== 0 &&
+                            ` · ${tw("loadAdjusted", {
+                              pct: formatSignedPct(exercise.load.adjustPct),
+                              reason: exercise.adjustReason || tw("loadAdjustedNoReason"),
+                            })}`}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-fg-faint">
+                          {tw("loadUnknown")}
+                        </p>
+                      )}
+
+                      {exercise.note && (
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+                          {exercise.note}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>

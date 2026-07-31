@@ -408,7 +408,7 @@
     "finishSession": "Terminer",
     "prefillNote": "Chaque case s'ouvre avec la charge et les répétitions réellement effectuées la dernière fois.",
     "firstMovementBody": "Choisissez votre premier mouvement. Touchez le numéro d'une série dès que vous la terminez : elle est marquée faite, votre chrono de repos démarre et la série suivante s'ouvre. Vous ne saisissez que la charge et les répétitions ; le reste est mesuré à partir de l'intervalle entre ces touches.",
-    "suggestionNote": "D'après vos entraînements récents. Les charges restent vides — c'est vous qui les fixez.",
+    "suggestionNote": "Mouvements et fourchettes de répétitions proposés par le coach. Les charges sont calculées depuis vos meilleures performances et votre objectif — modifiez-les librement.",
     "sessionNotes": "Notes de séance",
     "restTargetFailed": "Repos cible non enregistré",
     "saveWorkoutFailed": "Impossible d'enregistrer la séance",
@@ -435,7 +435,11 @@
     "startWeightAria": "Charge de départ de {name} en kilogrammes",
     "exerciseCount": "{count, plural, one {# exercice} other {# exercices}}",
     "setCount": "{count, plural, one {# série} other {# séries}}",
-    "lastPerformed": "Dernière fois {date}"
+    "lastPerformed": "Dernière fois {date}",
+    "loadBasis": "{pct}% de votre record",
+    "loadAdjusted": "{pct} — {reason}",
+    "loadAdjustedNoReason": "ajustement du coach",
+    "loadUnknown": "Pas encore d'historique — fixez la charge vous-même"
   },
   "analytics": {
     "eyebrow": "Analyses",

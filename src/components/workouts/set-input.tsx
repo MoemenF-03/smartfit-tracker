@@ -17,6 +17,7 @@ export function SetInput({
   step,
   muted,
   carried,
+  suggested,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -30,6 +31,13 @@ export function SetInput({
    * flag on first edit, at which point it renders as normal input.
    */
   carried?: boolean;
+  /**
+   * The value was proposed by the coach and has never been lifted. It gets the
+   * accent border rather than just dim text: a carried number is evidence and a
+   * suggested one is an opinion, and the two must not look alike above a
+   * loaded bar. Cleared on first edit, exactly like `carried`.
+   */
+  suggested?: boolean;
 }) {
   return (
     <input
@@ -42,8 +50,9 @@ export function SetInput({
       placeholder={placeholder}
       aria-label={label}
       className={cn(
-        "sf-tabular h-10 w-full rounded-lg border border-line bg-ink-850 px-2.5 text-center text-[14px] focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20",
-        muted || carried ? "text-fg-muted" : "text-fg",
+        "sf-tabular h-10 w-full rounded-lg border bg-ink-850 px-2.5 text-center text-[14px] focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20",
+        suggested ? "border-volt/35" : "border-line",
+        muted || carried || suggested ? "text-fg-muted" : "text-fg",
       )}
     />
   );

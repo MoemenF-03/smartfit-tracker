@@ -408,7 +408,7 @@
     "finishSession": "Finish",
     "prefillNote": "Every box opens with the weight and reps you actually lifted last time.",
     "firstMovementBody": "Pick your first movement. Tap a set's number the moment you finish it — that marks it done, starts your rest clock and opens the next set. You only ever type weight and reps; the rest is measured from the gap between those taps.",
-    "suggestionNote": "Based on what you've trained recently. Weights are left blank — you set those.",
+    "suggestionNote": "Movements and rep ranges from the coach. Weights are computed from your own best lifts and your goal — edit any of them.",
     "sessionNotes": "Session notes",
     "restTargetFailed": "Rest target not saved",
     "saveWorkoutFailed": "Couldn't save the workout",
@@ -435,7 +435,11 @@
     "startWeightAria": "{name} starting weight in kilograms",
     "exerciseCount": "{count, plural, one {# exercise} other {# exercises}}",
     "setCount": "{count, plural, one {# set} other {# sets}}",
-    "lastPerformed": "Last {date}"
+    "lastPerformed": "Last {date}",
+    "loadBasis": "{pct}% of your best",
+    "loadAdjusted": "{pct} — {reason}",
+    "loadAdjustedNoReason": "coach adjustment",
+    "loadUnknown": "No history yet — set the weight yourself"
   },
   "analytics": {
     "eyebrow": "Analytics",

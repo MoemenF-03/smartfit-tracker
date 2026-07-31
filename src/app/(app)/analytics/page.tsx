@@ -8,12 +8,20 @@ import {
   WeightPanel,
 } from "@/components/analytics/panels";
 import { RangeSelector } from "@/components/analytics/range-selector";
+import { AiReviewCard } from "@/components/dashboard/ai-review-card";
 import { PageHeader } from "@/components/ui/card";
+import { isAiConfigured } from "@/lib/ai/gemini";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { dateRange, getToday } from "@/lib/dates";
 import { buildPlan, estimateOneRepMax } from "@/lib/fitness";
 import { formatDateShort, formatNumber } from "@/lib/format";
-import { getMealsBetween, getSessionsBetween, getWeightLogs } from "@/lib/queries";
+import {
+  getLatestAiReview,
+  getMealsBetween,
+  getSessionsBetween,
+  getWeightLogs,
+} from "@/lib/queries";
+import { parseReviewContent } from "@/lib/types";
 import { sumBy } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Analytics" };
@@ -46,10 +54,13 @@ export default async function AnalyticsPage({
     profile.goal,
   );
 
-  const [meals, sessions, weightLogs] = await Promise.all([
+  const [meals, sessions, weightLogs, review] = await Promise.all([
     getMealsBetween(start, end),
     getSessionsBetween(start, end),
     getWeightLogs(365),
+    // The same stored row the dashboard renders. No coverage read here: this
+    // surface is read-only and never generates, so it has no use for readiness.
+    getLatestAiReview(),
   ]);
 
   // --- Series ---------------------------------------------------------------
@@ -127,6 +138,21 @@ export default async function AnalyticsPage({
         description="Four views of the same question: is the plan working? Hover any chart for the exact figures."
         action={<RangeSelector value={range} />}
       />
+
+      {/* The prose over the four charts below it. Read-only — refreshing is the
+          dashboard's job, and this page must never generate. */}
+      {isAiConfigured && review && (
+        <section>
+          <AiReviewCard
+            review={review}
+            content={parseReviewContent(review.content)}
+            canRefresh={false}
+            autoEligible={false}
+            aiEnabled={isAiConfigured}
+            readiness={null}
+          />
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <WeightPanel points={weightPoints} />

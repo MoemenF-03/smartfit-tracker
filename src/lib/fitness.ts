@@ -128,6 +128,50 @@ export function caloriesFromMacros({ proteinG, carbsG, fatsG }: MacroTargets): n
   );
 }
 
+/**
+ * Macros expressed per 100 g — the form every food figure is stored and
+ * reasoned about in, so a portion size never becomes part of a cache key.
+ */
+export interface Per100gMacros {
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatsG: number;
+}
+
+/**
+ * Scale a per-100 g figure to an actual portion.
+ *
+ * One rounding contract for the whole app: whole kilocalories (nobody plates
+ * 0.4 kcal) and one decimal place on the macros, which is exactly what
+ * `numeric(6,1)` stores — so what the dialog shows is what the database keeps.
+ * It lives here rather than in lib/ai so the add-meal dialog can call it: that
+ * file is a Client Component and can never import a `server-only` module.
+ *
+ * A non-positive or non-finite quantity returns zeros rather than NaN, because
+ * an empty quantity box is a normal intermediate state while typing.
+ */
+export function scaleMacrosPer100g(per100: Per100gMacros, grams: number): Per100gMacros {
+  if (!Number.isFinite(grams) || grams <= 0) {
+    return { calories: 0, proteinG: 0, carbsG: 0, fatsG: 0 };
+  }
+  const factor = grams / 100;
+  return {
+    calories: whole(per100.calories * factor),
+    proteinG: oneDp(per100.proteinG * factor),
+    carbsG: oneDp(per100.carbsG * factor),
+    fatsG: oneDp(per100.fatsG * factor),
+  };
+}
+
+function whole(value: number): number {
+  return Number.isFinite(value) ? Math.round(value) : 0;
+}
+
+function oneDp(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * 10) / 10 : 0;
+}
+
 /** Training volume, the standard load metric: Σ reps × weight. */
 export function setVolume(reps: number, weightKg: number): number {
   return reps * weightKg;

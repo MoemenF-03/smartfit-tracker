@@ -99,6 +99,38 @@ export function optionalNumber(
   return parsed;
 }
 
+/**
+ * Number that stays *unset* when the field is left blank.
+ *
+ * Not a variant of optionalNumber: there, blank means 0, which is right for a
+ * macro (no protein is a real fact) and wrong for a quantity, where "0 g" and
+ * "didn't weigh it" are different statements — and 0 violates the column's
+ * `> 0` check besides. Anything invalid also returns null so a rejected value
+ * can never reach an insert if a caller forgets to test hasErrors().
+ */
+export function optionalNullableNumber(
+  form: FormData,
+  key: string,
+  errors: FieldErrors,
+  label: string,
+  min: number,
+  max: number,
+  unit = "",
+): number | null {
+  const value = raw(form, key);
+  if (!value) return null;
+  const parsed = Number(value.replace(",", "."));
+  if (!Number.isFinite(parsed)) {
+    errors[key] = `${label} must be a number.`;
+    return null;
+  }
+  if (parsed < min || parsed > max) {
+    errors[key] = `${label} looks off — enter ${min}–${max}${unit}.`;
+    return null;
+  }
+  return parsed;
+}
+
 /** Value must be one of a fixed union. */
 export function requiredEnum<T extends string>(
   form: FormData,

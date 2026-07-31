@@ -1,36 +1,86 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Search, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { CircleAlert, Search, Sparkles, Wand2 } from "lucide-react";
 
+import { estimateFoodAction } from "@/app/(app)/nutrition/ai-actions";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { CHART_COLORS } from "@/components/charts/chart-core";
-import { caloriesFromMacros } from "@/lib/fitness";
-import { FOOD_LIBRARY, type FoodPreset } from "@/lib/reference-data";
+import { caloriesFromMacros, scaleMacrosPer100g, type Per100gMacros } from "@/lib/fitness";
+import { FOOD_LIBRARY, scalePreset, type FoodPreset } from "@/lib/reference-data";
 import { MEAL_TYPES, type MealType } from "@/lib/types";
 import { formatDateRelative } from "@/lib/format";
 import type { FieldErrors } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
-interface Draft {
+/**
+ * What the dialog hands back.
+ *
+ * Exported so callers type against this instead of re-declaring it
+ * structurally — a duplicate of a six-field shape drifts the moment a seventh
+ * field arrives, which is exactly what `quantity` is.
+ *
+ * Every field is the raw string from its input. Blank `quantity` means "did not
+ * weigh it", which is a different fact from 0 g and must survive as such all
+ * the way to the nullable `meals.quantity_g` column.
+ */
+export interface MealDraft {
   name: string;
   type: MealType;
+  quantity: string;
   calories: string;
   protein: string;
   carbs: string;
   fats: string;
 }
 
-const EMPTY: Draft = { name: "", type: "breakfast", calories: "", protein: "", carbs: "", fats: "" };
+const EMPTY: MealDraft = {
+  name: "",
+  type: "breakfast",
+  quantity: "",
+  calories: "",
+  protein: "",
+  carbs: "",
+  fats: "",
+};
+
+interface EstimateBanner {
+  label: string;
+  confidence: number;
+  cached: boolean;
+}
+
+/**
+ * What the four macro fields are currently derived from, if anything.
+ *
+ * This is the whole scaling state machine: while a basis is set, editing the
+ * quantity rewrites the macros from it; touching a macro by hand clears it, so
+ * a later quantity edit can never stomp a hand correction. `null` means the
+ * numbers are the user's own and quantity is nothing but metadata.
+ */
+type Basis =
+  | { kind: "preset"; label: string; food: FoodPreset }
+  | { kind: "ai"; label: string; per100: Per100gMacros };
+
+/** Presets rescale through scalePreset() so the authored serving stays verbatim. */
+function scaleBasis(basis: Basis, grams: number): Per100gMacros {
+  return basis.kind === "preset"
+    ? scalePreset(basis.food, grams)
+    : scaleMacrosPer100g(basis.per100, grams);
+}
 
 /**
  * Add-meal sheet.
  *
- * Two ways in: pick from the built-in food list, or type the numbers. Either
- * way the values land in the same editable fields — the presets are a starting
- * point, never a locked record.
+ * Three ways in, in increasing order of effort: pick from the built-in food
+ * list, describe the food and let the model estimate it, or type the numbers.
+ * All three land in the same editable fields — an AI estimate is a starting
+ * point that the user confirms, never a value written straight to the log.
+ *
+ * `date` is optional because the same sheet composes template items, which
+ * belong to no particular day.
  */
 export function AddMealDialog({
   open,
@@ -40,28 +90,72 @@ export function AddMealDialog({
   defaultType,
   pending,
   fieldErrors,
+  aiEnabled,
+  title = "Log a meal",
+  submitLabel = "Save meal",
 }: {
   open: boolean;
   onClose: () => void;
-  onSubmit: (draft: Draft) => void;
-  date: string;
+  onSubmit: (draft: MealDraft) => void;
+  /** Omitted when the meal is not being logged against a calendar day. */
+  date?: string;
   defaultType: MealType;
   pending: boolean;
   fieldErrors?: FieldErrors;
+  /** False when GEMINI_API_KEY isn't set — the estimator hides itself. */
+  aiEnabled: boolean;
+  title?: string;
+  submitLabel?: string;
 }) {
-  const [draft, setDraft] = useState<Draft>({ ...EMPTY, type: defaultType });
+  const [draft, setDraft] = useState<MealDraft>({ ...EMPTY, type: defaultType });
   const [query, setQuery] = useState("");
+  const [basis, setBasis] = useState<Basis | null>(null);
+  const [estimating, startEstimate] = useTransition();
+  const [banner, setBanner] = useState<EstimateBanner | null>(null);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
 
-  // Reopening for a different meal slot should start clean.
+  // Reopening for a different meal slot should start clean. The basis has to go
+  // with it: a stale one means the next meal's macros mutate the moment a
+  // quantity is typed.
   useEffect(() => {
     if (open) {
       setDraft({ ...EMPTY, type: defaultType });
       setQuery("");
+      setBasis(null);
+      setBanner(null);
+      setEstimateError(null);
     }
   }, [open, defaultType]);
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+  const set = <K extends keyof MealDraft>(key: K, value: MealDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
+
+  /** A hand-typed macro is a correction — it outranks whatever it was scaled from. */
+  function setMacro(key: "calories" | "protein" | "carbs" | "fats", value: string) {
+    setBasis(null);
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function setQuantity(value: string) {
+    setDraft((current) => {
+      const next = { ...current, quantity: value };
+      if (!basis) return next;
+
+      const grams = Number(value);
+      // Blank / 0 / garbage leaves the macros alone. Zeroing them would make
+      // clearing the box to retype "300" blink every figure to 0 on the way.
+      if (!Number.isFinite(grams) || grams <= 0) return next;
+
+      const scaled = scaleBasis(basis, grams);
+      return {
+        ...next,
+        calories: String(scaled.calories),
+        protein: String(scaled.proteinG),
+        carbs: String(scaled.carbsG),
+        fats: String(scaled.fatsG),
+      };
+    });
+  }
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -75,37 +169,97 @@ export function AddMealDialog({
     fatsG: Number(draft.fats) || 0,
   });
 
+  const quantityGrams = Number(draft.quantity);
+  const scaledNote =
+    basis?.kind === "preset" &&
+    Number.isFinite(quantityGrams) &&
+    quantityGrams > 0 &&
+    quantityGrams !== basis.food.servingGrams
+      ? `${basis.food.name} · scaled from ${basis.food.serving}`
+      : undefined;
+
   function applyPreset(food: FoodPreset) {
+    // The default serving comes back as the authored integers, so picking a
+    // preset and not touching the quantity shows exactly the published numbers.
+    const scaled = scalePreset(food, food.servingGrams);
     setDraft((current) => ({
       ...current,
       name: food.name,
-      calories: String(food.calories),
-      protein: String(food.protein),
-      carbs: String(food.carbs),
-      fats: String(food.fats),
+      quantity: String(food.servingGrams),
+      calories: String(scaled.calories),
+      protein: String(scaled.proteinG),
+      carbs: String(scaled.carbsG),
+      fats: String(scaled.fatsG),
     }));
+    setBasis({ kind: "preset", label: food.name, food });
     setQuery("");
+    setBanner(null);
+    setEstimateError(null);
+  }
+
+  function runEstimate() {
+    const food = draft.name.trim();
+    const grams = Number(draft.quantity);
+
+    if (!food) {
+      setEstimateError("Type what you ate in the meal name field first.");
+      return;
+    }
+    if (!Number.isFinite(grams) || grams <= 0) {
+      setEstimateError("Fill in the quantity above — the estimate is per gram eaten.");
+      return;
+    }
+
+    setEstimateError(null);
+    startEstimate(async () => {
+      const result = await estimateFoodAction(food, grams);
+      if (!result.ok) {
+        setBanner(null);
+        setEstimateError(result.error);
+        return;
+      }
+      // Already scaled to `grams` and already rounded to what the column stores.
+      setDraft((current) => ({
+        ...current,
+        calories: String(result.data.calories),
+        protein: String(result.data.proteinG),
+        carbs: String(result.data.carbsG),
+        fats: String(result.data.fatsG),
+      }));
+      // Carrying the per-100 g figures means nudging 150 g to 180 g rescales
+      // locally instead of spending another call on the free tier.
+      setBasis({ kind: "ai", label: result.data.label, per100: result.data.per100g });
+      setBanner({
+        label: result.data.label,
+        confidence: result.data.confidence,
+        cached: result.data.cached,
+      });
+    });
   }
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Log a meal"
-      description={`Adding to ${formatDateRelative(date).toLowerCase()}.`}
+      title={title}
+      description={
+        date
+          ? `Adding to ${formatDateRelative(date).toLowerCase()}.`
+          : "Pick a food, estimate it, or type the numbers."
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           <Button onClick={() => onSubmit(draft)} loading={pending}>
-            Save meal
+            {submitLabel}
           </Button>
         </>
       }
     >
       <div className="space-y-5">
-        {/* Quick add */}
+        {/* Quick add from the built-in list */}
         <div>
           <div className="relative">
             <Search
@@ -128,6 +282,7 @@ export function AddMealDialog({
                 key={food.name}
                 type="button"
                 onClick={() => applyPreset(food)}
+                title={food.serving}
                 className="group flex items-center gap-1.5 rounded-lg border border-line bg-ink-850 px-2.5 py-1.5 text-left transition-colors hover:border-volt/40 hover:bg-volt/[0.06]"
               >
                 <Sparkles
@@ -142,7 +297,7 @@ export function AddMealDialog({
             ))}
             {matches.length === 0 && (
               <p className="py-1 text-[12.5px] text-fg-faint">
-                Nothing matched — type the macros below instead.
+                Nothing matched — describe it below and estimate instead.
               </p>
             )}
           </div>
@@ -150,13 +305,72 @@ export function AddMealDialog({
 
         <div className="h-px bg-line" />
 
-        <Input
-          label="Meal name"
-          value={draft.name}
-          onChange={(event) => set("name", event.target.value)}
-          placeholder="Chicken, rice and broccoli"
-          error={fieldErrors?.name}
-        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Meal name"
+            value={draft.name}
+            onChange={(event) => set("name", event.target.value)}
+            placeholder="Chicken, rice and broccoli"
+            error={fieldErrors?.name}
+          />
+          <Input
+            label="Quantity"
+            type="number"
+            inputMode="decimal"
+            min={1}
+            value={draft.quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+            placeholder="200"
+            suffix="g"
+            className="sf-tabular"
+            error={fieldErrors?.quantity_g}
+            hint={scaledNote}
+          />
+        </div>
+
+        {/* AI estimation — only rendered when a key is configured */}
+        {aiEnabled && (
+          <div className="rounded-xl border border-line bg-ink-850/60 p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[12.5px] font-medium text-fg-muted">
+                Don&rsquo;t know the macros?
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-9"
+                loading={estimating}
+                onClick={runEstimate}
+                icon={<Wand2 className="size-3.5" aria-hidden="true" />}
+              >
+                Estimate
+              </Button>
+            </div>
+
+            {estimateError ? (
+              <p className="mt-2.5 flex items-start gap-1.5 text-[12px] text-critical">
+                <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                {estimateError}
+              </p>
+            ) : banner ? (
+              <p className="mt-2.5 text-[12px] leading-relaxed text-fg-muted">
+                <span className="text-fg">{banner.label}</span>
+                {banner.confidence < 0.5 && (
+                  <span className="text-warn"> · low confidence, check these numbers</span>
+                )}
+                {banner.cached && <span className="text-fg-faint"> · from cache</span>}
+                <span className="block text-fg-faint">
+                  An estimate, not a label reading. Edit anything below before saving.
+                </span>
+              </p>
+            ) : (
+              <p className="mt-2.5 text-[12px] leading-relaxed text-fg-faint">
+                Name the food and give a quantity above, and the macros get filled in for you.
+              </p>
+            )}
+          </div>
+        )}
 
         <Select
           label="Meal slot"
@@ -176,21 +390,21 @@ export function AddMealDialog({
             label="Protein"
             color={CHART_COLORS.protein}
             value={draft.protein}
-            onChange={(value) => set("protein", value)}
+            onChange={(value) => setMacro("protein", value)}
             error={fieldErrors?.protein_g}
           />
           <MacroInput
             label="Carbs"
             color={CHART_COLORS.carbs}
             value={draft.carbs}
-            onChange={(value) => set("carbs", value)}
+            onChange={(value) => setMacro("carbs", value)}
             error={fieldErrors?.carbs_g}
           />
           <MacroInput
             label="Fats"
             color={CHART_COLORS.fats}
             value={draft.fats}
-            onChange={(value) => set("fats", value)}
+            onChange={(value) => setMacro("fats", value)}
             error={fieldErrors?.fats_g}
           />
         </div>
@@ -200,7 +414,7 @@ export function AddMealDialog({
           type="number"
           inputMode="numeric"
           value={draft.calories}
-          onChange={(event) => set("calories", event.target.value)}
+          onChange={(event) => setMacro("calories", event.target.value)}
           placeholder={derivedCalories > 0 ? String(derivedCalories) : "0"}
           suffix="kcal"
           error={fieldErrors?.calories}

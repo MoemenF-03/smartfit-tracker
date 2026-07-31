@@ -3,15 +3,56 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { LiveSession } from "@/components/workouts/live-session";
+import { isAiConfigured } from "@/lib/ai/gemini";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { getToday } from "@/lib/dates";
-import { getExerciseNames } from "@/lib/queries";
+import {
+  getExerciseNames,
+  getLastPerformanceByExercise,
+  getRestTargets,
+  getWorkoutTemplateById,
+  getWorkoutTemplates,
+} from "@/lib/queries";
+import { buildTemplatePrefill } from "@/lib/templates";
+import type { TemplatePrefill, TemplateSummary } from "@/lib/types";
 
 export const metadata: Metadata = { title: "New workout" };
 
-export default async function NewWorkoutPage() {
+export default async function NewWorkoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ template?: string }>;
+}) {
   await requireOnboardedProfile();
-  const [today, knownExercises] = await Promise.all([getToday(), getExerciseNames()]);
+
+  const { template: templateParam } = await searchParams;
+  const [today, knownExercises, restTargets, templates] = await Promise.all([
+    getToday(),
+    getExerciseNames(),
+    getRestTargets(),
+    getWorkoutTemplates(),
+  ]);
+
+  // A deleted template or someone else's id comes back null through RLS, and a
+  // stale bookmark should open a blank session rather than a 404 — the id is a
+  // convenience on this route, never what the route is for.
+  let prefill: TemplatePrefill | null = null;
+  if (templateParam) {
+    const template = await getWorkoutTemplateById(templateParam);
+    if (template) {
+      const history = await getLastPerformanceByExercise(
+        (template.workout_template_exercises ?? []).map((exercise) => exercise.name),
+      );
+      prefill = buildTemplatePrefill(template, history);
+    }
+  }
+
+  const summaries: TemplateSummary[] = templates.map((template) => ({
+    id: template.id,
+    name: template.name,
+    exerciseCount: (template.workout_template_exercises ?? []).length,
+    lastUsedOn: template.last_used_on,
+  }));
 
   return (
     <div className="space-y-5">
@@ -23,7 +64,14 @@ export default async function NewWorkoutPage() {
         Workouts
       </Link>
 
-      <LiveSession today={today} knownExercises={knownExercises} />
+      <LiveSession
+        today={today}
+        knownExercises={knownExercises}
+        aiEnabled={isAiConfigured}
+        restTargets={restTargets}
+        prefill={prefill}
+        templates={summaries}
+      />
     </div>
   );
 }

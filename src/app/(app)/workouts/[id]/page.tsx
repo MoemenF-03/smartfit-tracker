@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Layers, Repeat, Weight } from "lucide-react";
 
 import { DeleteSessionButton } from "@/components/workouts/delete-session-button";
+import { SaveAsTemplateButton } from "@/components/workouts/save-as-template-button";
 import { Stat } from "@/components/ui/stat";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { estimateOneRepMax } from "@/lib/fitness";
@@ -48,7 +49,11 @@ export default async function SessionDetailPage({
             {session.name}
           </h1>
         </div>
-        <DeleteSessionButton id={session.id} name={session.name} />
+        <div className="flex shrink-0 gap-2">
+          {/* Only the two scalars: the action re-reads the session server-side. */}
+          <SaveAsTemplateButton sessionId={session.id} defaultName={session.name} />
+          <DeleteSessionButton id={session.id} name={session.name} />
+        </div>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 
 import { DateNavigator } from "@/components/nutrition/date-navigator";
 import { DaySummary } from "@/components/nutrition/day-summary";
+import { MealCoach } from "@/components/nutrition/meal-coach";
 import { MealsPanel } from "@/components/nutrition/meals-panel";
 import { WeeklyNutrition } from "@/components/nutrition/weekly-summary";
+import { isAiConfigured } from "@/lib/ai/gemini";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { dateRange, getToday, resolveDateParam } from "@/lib/dates";
 import { buildPlan } from "@/lib/fitness";
 import { formatDateLong } from "@/lib/format";
 import { totalsFor } from "@/lib/aggregate";
-import { getMealsBetween, getMealsForDate } from "@/lib/queries";
+import { getMealTemplates, getMealsBetween, getMealsForDate } from "@/lib/queries";
+import type { MealType } from "@/lib/types";
 import { sumBy } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Nutrition" };
@@ -39,12 +42,21 @@ export default async function NutritionPage({
   // shows the week that led up to it rather than the current one.
   const week = dateRange(date, 7);
 
-  const [meals, weekMeals] = await Promise.all([
+  const [meals, weekMeals, templates] = await Promise.all([
     getMealsForDate(date),
     getMealsBetween(week[0]!, week[6]!),
+    getMealTemplates(),
   ]);
 
   const totals = totalsFor(meals);
+
+  // Default the coach to the first slot with nothing in it — usually the meal
+  // the user is actually about to eat.
+  const suggestedSlot: MealType =
+    (["breakfast", "lunch", "dinner", "snack"] as const).find(
+      (slot) => !meals.some((meal) => meal.type === slot),
+    ) ?? "snack";
+
   const weekDays = week.map((day) => ({
     date: day,
     calories: sumBy(
@@ -66,11 +78,18 @@ export default async function NutritionPage({
       </header>
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="space-y-4 lg:col-span-5">
           <DaySummary totals={totals} plan={plan} mealCount={meals.length} />
+          {isAiConfigured && <MealCoach date={date} defaultSlot={suggestedSlot} />}
         </div>
         <div className="lg:col-span-7">
-          <MealsPanel meals={meals} date={date} />
+          <MealsPanel
+            meals={meals}
+            date={date}
+            today={today}
+            aiEnabled={isAiConfigured}
+            templates={templates}
+          />
         </div>
       </div>
 

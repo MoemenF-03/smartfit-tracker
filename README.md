@@ -30,8 +30,13 @@ Motion · hand-rolled SVG chart kit. Deploys free on Vercel + Supabase.
 - Open `supabase/schema.sql` from this repo, copy the **entire** file, paste it
   into the editor.
 - Click **Run** (or Ctrl+Enter). You should see *Success. No rows returned.*
-- This creates 7 tables, all the Row Level Security policies, and the trigger
+- This creates 13 tables, all the Row Level Security policies, and the trigger
   that provisions a profile row on signup. It is safe to re-run.
+- **Already set this project up before?** `schema.sql` skips tables that exist,
+  so run the migrations in `supabase/migrations/` too, in numeric order —
+  `002_ai_food_cache.sql` then `003_templates_and_review.sql` (workout and meal
+  templates, per-exercise rest targets, meal quantity, stored AI reviews). Both
+  are idempotent. A brand-new project needs only `schema.sql`.
 
 **3. Copy your API credentials**
 
@@ -119,6 +124,50 @@ npm start           # serve the production build (after npm run build)
 
 ---
 
+## Optional: AI features (free)
+
+Two features light up when a Gemini key is present, and stay hidden when it isn't —
+the app is fully usable without them.
+
+- **Nutrition estimation** — type what you ate and the weight, get macros filled in.
+- **Coaching suggestions** — meals that fit your remaining macros; a next training
+  session based on what you've trained recently.
+
+**Setup**
+
+1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → **Create API key**. Free, no card.
+2. Put it in `.env.local` (and Vercel's env vars for production):
+   ```
+   GEMINI_API_KEY=AIza…
+   ```
+3. In the Supabase SQL Editor, run `supabase/migrations/002_ai_food_cache.sql`
+   and then `supabase/migrations/003_templates_and_review.sql` — unless you
+   created the project from the current `schema.sql`, which already has both.
+4. Restart the dev server.
+
+**How it stays inside the free tier.** Food macros are cached *per 100 g* and
+shared across all users, so "chicken breast" is looked up once ever and then
+scaled to any quantity. Most lookups never reach the API.
+
+**Privacy — read this before enabling.** On Google's *free* tier, submitted
+content may be used to improve their models and can be reviewed by humans. The
+code is written around that: nutrition lookups send only a food name, and
+coaching prompts send only derived numbers (remaining macros, exercise names,
+relative day offsets like "3d ago"). No name, email, user id or date of birth is
+ever sent. If that's still not acceptable for your users, don't set the key —
+everything else works.
+
+`GEMINI_API_KEY` has no `NEXT_PUBLIC_` prefix on purpose: it is server-only and
+never reaches the browser.
+
+**Accuracy.** LLM macro estimates are approximations, not label readings. The
+app labels them as estimates, flags low-confidence answers, sanity-checks the
+numbers (macro mass ≤ 100 g, calories reconciled against 4/4/9) before caching,
+and always leaves the fields editable before saving. Treat them as a fast first
+draft, not a source of truth.
+
+---
+
 ## Deploying free
 
 1. Push this folder to a GitHub repo.
@@ -160,7 +209,9 @@ src/
     supabase/          browser · server · middleware clients
     auth.ts            requireUser / requireOnboardedProfile guards
     dates.ts           timezone-correct "today"
-supabase/schema.sql    the entire database, idempotent
+supabase/
+  schema.sql           the entire database, idempotent — the fresh-install path
+  migrations/          the same objects as deltas, for a project set up earlier
 ```
 
 **Security.** The browser only ever holds the public `anon` key. Every table has

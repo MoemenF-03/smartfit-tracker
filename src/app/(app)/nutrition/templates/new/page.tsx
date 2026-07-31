@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+
+import { TemplateBuilder } from "@/components/nutrition/template-builder";
+import { isAiConfigured } from "@/lib/ai/gemini";
+import { requireOnboardedProfile } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "New template" };
+
+export default async function NewMealTemplatePage() {
+  await requireOnboardedProfile();
+
+  return (
+    <div className="space-y-5">
+      <Link
+        href="/nutrition/templates"
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
+      >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        Templates
+      </Link>
+
+      <TemplateBuilder aiEnabled={isAiConfigured} />
+    </div>
+  );
+}

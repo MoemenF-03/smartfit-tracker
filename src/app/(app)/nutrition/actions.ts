@@ -1,12 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { caloriesFromMacros } from "@/lib/fitness";
+import { revalidateNutrition } from "@/lib/revalidate";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, MealType } from "@/lib/types";
 import {
   hasErrors,
+  optionalNullableNumber,
   optionalNumber,
   requiredDate,
   requiredEnum,
@@ -17,12 +17,6 @@ import {
 
 const MEAL_TYPE_VALUES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 
-function revalidateNutrition() {
-  revalidatePath("/nutrition");
-  revalidatePath("/dashboard");
-  revalidatePath("/analytics");
-}
-
 export async function addMeal(formData: FormData): Promise<ActionResult> {
   const errors: FieldErrors = {};
 
@@ -32,6 +26,17 @@ export async function addMeal(formData: FormData): Promise<ActionResult> {
   const protein = optionalNumber(formData, "protein_g", errors, "Protein", 0, 2000);
   const carbs = optionalNumber(formData, "carbs_g", errors, "Carbs", 0, 2000);
   const fats = optionalNumber(formData, "fats_g", errors, "Fats", 0, 2000);
+  // Blank must stay null rather than 0 — "didn't weigh it" is not "0 g", and 0
+  // fails the column's `> 0` check.
+  const quantityG = optionalNullableNumber(
+    formData,
+    "quantity_g",
+    errors,
+    "Quantity",
+    1,
+    5000,
+    " g",
+  );
   const caloriesRaw = formData.get("calories");
   const caloriesProvided = typeof caloriesRaw === "string" && caloriesRaw.trim() !== "";
   const calories = caloriesProvided
@@ -42,6 +47,8 @@ export async function addMeal(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
   }
 
+  // Quantity deliberately does not count here: 250 g of something with no macros
+  // on it is still a row that tracks nothing.
   if (calories === 0 && protein === 0 && carbs === 0 && fats === 0) {
     return {
       ok: false,
@@ -63,6 +70,11 @@ export async function addMeal(formData: FormData): Promise<ActionResult> {
     protein_g: protein,
     carbs_g: carbs,
     fats_g: fats,
+    // Recorded, never used to re-derive the macros above. Scaling a preset and
+    // then hand-correcting one figure is a normal thing to do, and a server-side
+    // re-derivation would throw that correction away with no feedback. NULL when
+    // the user did not weigh it.
+    quantity_g: quantityG,
     logged_on: loggedOn,
   });
 

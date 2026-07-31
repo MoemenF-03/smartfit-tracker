@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ChartLine, Plus } from "lucide-react";
+import { ChartLine, ClipboardList, Plus } from "lucide-react";
 
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/card";
@@ -22,6 +22,13 @@ export default async function WorkoutsPage() {
         description="Every session you've logged, searchable by name or by the movements inside it."
         action={
           <>
+            <ButtonLink
+              href="/workouts/templates"
+              variant="secondary"
+              icon={<ClipboardList className="size-4" aria-hidden="true" strokeWidth={1.85} />}
+            >
+              Templates
+            </ButtonLink>
             <ButtonLink
               href="/workouts/progress"
               variant="secondary"

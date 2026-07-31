@@ -194,6 +194,13 @@ export function estimateOneRepMax(reps: number, weightKg: number): number {
 
 export const ACTIVITY_LEVELS: {
   value: ActivityLevel;
+  /**
+   * Reference English, NOT rendered. Every screen translates through
+   * `t(activity.${value})` in the `activity` namespace; these stay because a
+   * bare 1.375 says nothing about what it models, and the multipliers are the
+   * reason this file exists. Changing one here changes no pixel — edit
+   * messages/*.json for that.
+   */
   label: string;
   description: string;
   multiplier: number;
@@ -232,9 +239,11 @@ export const ACTIVITY_LEVELS: {
 
 export const GOALS: {
   value: Goal;
+  /** Reference English, NOT rendered — see the note on ACTIVITY_LEVELS. */
   label: string;
   tagline: string;
   description: string;
+  /** The whole contract: kcal added to or removed from TDEE. */
   delta: number;
 }[] = [
   {

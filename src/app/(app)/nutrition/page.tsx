@@ -10,12 +10,17 @@ import { requireOnboardedProfile } from "@/lib/auth";
 import { dateRange, getToday, resolveDateParam } from "@/lib/dates";
 import { buildPlan } from "@/lib/fitness";
 import { formatDateLong } from "@/lib/format";
+import { getLocale, getTranslations } from "next-intl/server";
+
 import { totalsFor } from "@/lib/aggregate";
 import { getMealTemplates, getMealsBetween, getMealsForDate } from "@/lib/queries";
 import type { MealType } from "@/lib/types";
 import { sumBy } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Nutrition" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("nutrition");
+  return { title: t("title") };
+}
 
 export default async function NutritionPage({
   searchParams,
@@ -26,6 +31,7 @@ export default async function NutritionPage({
   const params = await searchParams;
   const today = await getToday();
   const date = await resolveDateParam(params.date);
+  const [locale, t] = await Promise.all([getLocale(), getTranslations("nutrition")]);
 
   const plan = buildPlan(
     {
@@ -69,9 +75,9 @@ export default async function NutritionPage({
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <p className="sf-eyebrow">Nutrition</p>
+          <p className="sf-eyebrow">{t("eyebrow")}</p>
           <h1 className="font-display text-[28px] font-semibold leading-none tracking-[-0.035em] text-fg sm:text-[34px]">
-            {formatDateLong(date)}
+            {formatDateLong(date, locale)}
           </h1>
         </div>
         <DateNavigator date={date} today={today} />

@@ -1,4 +1,5 @@
 import "server-only";
+import { getTranslations } from "next-intl/server";
 
 import type { CoachResult } from "@/lib/ai/coach";
 import { generateJson, type ResponseSchema } from "@/lib/ai/gemini";
@@ -135,6 +136,8 @@ const MAX_FOCUS_LIFTS = 3;
 export async function generateReview(
   metrics: ReviewMetrics,
 ): Promise<CoachResult<AiReviewContent>> {
+  const tAi = await getTranslations("ai");
+
   const result = await generateJson<RawReview>({
     system: SYSTEM,
     prompt: buildPrompt(metrics),
@@ -150,7 +153,7 @@ export async function generateReview(
 
   if (!result.ok) return { ok: false, error: result.error };
 
-  return validate(result.data, metrics.lifts);
+  return validate(result.data, metrics.lifts, tAi);
 }
 
 // ---------------------------------------------------------------------------
@@ -236,12 +239,16 @@ function signed(value: number | null, unit = ""): string {
  * Clamp everything before it is stored, in the style of estimateFood(): the
  * content column is jsonb and whatever lands there is rendered for a week.
  */
-function validate(raw: RawReview, sentLifts: ReviewLift[]): CoachResult<AiReviewContent> {
+function validate(
+  raw: RawReview,
+  sentLifts: ReviewLift[],
+  tAi: (key: string) => string,
+): CoachResult<AiReviewContent> {
   const headline = text(raw.headline, 70);
   const assessment = text(raw.assessment, 400);
 
   if (!headline || !assessment) {
-    return { ok: false, error: "The review came back empty. Try again." };
+    return { ok: false, error: tAi("emptyReview") };
   }
 
   // An unreadable verdict becomes "adjust", never "on_track": defaulting to

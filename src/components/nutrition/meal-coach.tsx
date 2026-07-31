@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, Plus, Sparkles } from "lucide-react";
@@ -14,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { formatNumber } from "@/lib/format";
 import { MEAL_TYPES, type MealType } from "@/lib/types";
 
-const SLOTS = MEAL_TYPES.map((m) => ({ value: m.value, label: m.label }));
+
 
 /**
  * Meal suggestions that fit what's left of the day's budget.
@@ -25,8 +26,11 @@ const SLOTS = MEAL_TYPES.map((m) => ({ value: m.value, label: m.label }));
  */
 export function MealCoach({ date, defaultSlot }: { date: string; defaultSlot: MealType }) {
   const router = useRouter();
+  const tt = useTranslations("toasts");
   const toast = useToast();
   const [slot, setSlot] = useState<MealType>(defaultSlot);
+  const t = useTranslations("coach");
+  const tMeals = useTranslations("meals");
   const [suggestions, setSuggestions] = useState<MealSuggestion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [thinking, startThinking] = useTransition();
@@ -58,10 +62,10 @@ export function MealCoach({ date, defaultSlot }: { date: string; defaultSlot: Me
     startSaving(async () => {
       const result = await addMeal(form);
       if (!result.ok) {
-        toast.error("Couldn't log that", result.error);
+        toast.error(tt("logFailed"), tt(result.error));
         return;
       }
-      toast.success("Meal logged", `${suggestion.name} added to ${slot}.`);
+      toast.success(tt("mealLogged"), suggestion.name);
       setSuggestions((current) => current?.filter((s) => s.name !== suggestion.name) ?? null);
       router.refresh();
     });
@@ -71,20 +75,20 @@ export function MealCoach({ date, defaultSlot }: { date: string; defaultSlot: Me
     <section className="sf-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="sf-eyebrow">Coach</p>
+          <p className="sf-eyebrow">{t("eyebrow")}</p>
           <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-            What should I eat?
+            {t("whatToEat")}
           </h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-fg-muted">
-            Three options that fit what&apos;s left of today&apos;s macros.
+            {t("whatToEatSub")}
           </p>
         </div>
         <Segmented
-          options={SLOTS}
+          options={MEAL_TYPES.map((m) => ({ value: m.value, label: tMeals(m.value) }))}
           value={slot}
           onChange={setSlot}
           size="sm"
-          ariaLabel="Meal slot to plan"
+          ariaLabel={t("slotAria")}
         />
       </div>
 
@@ -96,7 +100,7 @@ export function MealCoach({ date, defaultSlot }: { date: string; defaultSlot: Me
         className="mt-4"
         icon={<Sparkles className="size-4" aria-hidden="true" />}
       >
-        {suggestions ? "Suggest again" : "Suggest meals"}
+        {suggestions ? t("suggestAgain") : t("suggest")}
       </Button>
 
       {error && (
@@ -134,7 +138,7 @@ export function MealCoach({ date, defaultSlot }: { date: string; defaultSlot: Me
                     type="button"
                     onClick={() => logSuggestion(suggestion)}
                     disabled={saving}
-                    aria-label={`Log ${suggestion.name}`}
+                    aria-label={t("logAria", { name: suggestion.name })}
                     className="grid size-8 shrink-0 place-items-center rounded-lg border border-line-strong bg-ink-900 text-fg-muted transition-colors hover:border-volt/40 hover:text-volt disabled:opacity-40"
                   >
                     <Plus className="size-4" aria-hidden="true" strokeWidth={2.5} />
@@ -152,7 +156,7 @@ export function MealCoach({ date, defaultSlot }: { date: string; defaultSlot: Me
 
       {suggestions && (
         <p className="mt-3 text-[11.5px] leading-relaxed text-fg-faint">
-          Suggested macros are estimates. Adjust after logging if you weigh things out.
+          {t("estimateNote")}
         </p>
       )}
     </section>

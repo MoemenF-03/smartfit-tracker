@@ -3,14 +3,20 @@ import { redirect } from "next/navigation";
 
 import { Logo } from "@/components/brand/logo";
 import { TimezoneSync } from "@/components/layout/timezone-sync";
+import { getTranslations } from "next-intl/server";
+
 import { getProfile, requireUser } from "@/lib/auth";
 import { firstName } from "@/lib/format";
 
 import { OnboardingWizard } from "./onboarding-wizard";
 
-export const metadata: Metadata = { title: "Set up your profile" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("onboarding");
+  return { title: t("setupTitle") };
+}
 
 export default async function OnboardingPage() {
+  const t = await getTranslations("onboarding");
   const user = await requireUser();
   const profile = await getProfile(user.id);
 
@@ -37,7 +43,9 @@ export default async function OnboardingPage() {
       <div className="relative mb-12 flex w-full max-w-xl items-center justify-between">
         <Logo />
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-fg-faint">
-          {firstName(suggestedName) !== "athlete" ? `Hi, ${firstName(suggestedName)}` : "Setup"}
+          {firstName(suggestedName) !== "athlete"
+            ? t("setupHi", { name: firstName(suggestedName) })
+            : t("setup")}
         </p>
       </div>
 

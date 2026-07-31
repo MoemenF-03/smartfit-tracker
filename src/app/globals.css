@@ -124,6 +124,41 @@
     --sf-safe-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  /*
+   * Arabic promotes IBM Plex Sans Arabic ahead of the Latin faces, which have
+   * no Arabic glyphs. It is appended AFTER each Latin family rather than
+   * replacing it, so Latin runs inside Arabic text — "kg", "kcal", exercise
+   * names, digits — still render in Inter and stay visually consistent with
+   * the rest of the app.
+   *
+   * The mono family is the one that matters most: digits are pinned to Western
+   * numerals (see lib/locale.ts INTL_LOCALE), and JetBrains Mono keeps
+   * `tabular-nums` working, which every aligned column and chart axis depends on.
+   */
+  html[lang="ar"] {
+    --font-sans: var(--font-inter), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+    --font-display: var(--font-inter-tight), var(--font-arabic), ui-sans-serif, system-ui,
+      sans-serif;
+    --font-mono: var(--font-jetbrains), var(--font-arabic), ui-monospace, monospace;
+  }
+
+  /*
+   * Arabic runs slightly small at the same px size as Latin, and the display
+   * face's tight negative tracking is actively wrong for connected script.
+   */
+  html[lang="ar"] body {
+    font-size: 1.02em;
+  }
+  html[lang="ar"] .sf-metric,
+  html[lang="ar"] .font-display {
+    letter-spacing: 0;
+  }
+  /* Uppercase + wide tracking is a Latin device; it mangles Arabic. */
+  html[lang="ar"] .sf-eyebrow {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;

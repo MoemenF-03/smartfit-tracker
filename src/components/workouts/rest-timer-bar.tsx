@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Minus, Plus, SkipForward, Volume2, VolumeX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,10 +14,10 @@ import { cn } from "@/lib/utils";
  * volt to warn says the same thing twice for people who see both, and once for
  * everyone else.
  */
-const PHASE_LABEL: Record<RestPhase, string> = {
-  running: "Resting",
-  overrun: "Rest complete",
-  stale: "Still resting",
+const PHASE_KEY: Record<RestPhase, string> = {
+  running: "phaseResting",
+  overrun: "phaseRestComplete",
+  stale: "phaseStillResting",
 };
 
 const PHASE_SHELL: Record<RestPhase, string> = {
@@ -65,6 +66,7 @@ export function RestTimerBar({
   onToggleMute: () => void;
   onEditTarget: () => void;
 }) {
+  const tw = useTranslations("workouts");
   const elapsed = targetSeconds - remainingSeconds;
   const progress =
     targetSeconds > 0 ? Math.min(100, Math.max(0, (elapsed / targetSeconds) * 100)) : 100;
@@ -92,7 +94,7 @@ export function RestTimerBar({
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-[12.5px] font-medium text-fg">
-            {PHASE_LABEL[phase]} · {exerciseName}
+            {tw(PHASE_KEY[phase])} · {exerciseName}
           </p>
           <button
             type="button"
@@ -105,12 +107,12 @@ export function RestTimerBar({
 
         <div className="flex shrink-0 items-center gap-1">
           <NudgeButton
-            label="Take 15 seconds off this rest"
+            label={tw("minus15")}
             onClick={() => onAdjust(-15)}
             icon={<Minus className="size-3" aria-hidden="true" strokeWidth={2.5} />}
           />
           <NudgeButton
-            label="Add 15 seconds to this rest"
+            label={tw("plus15")}
             onClick={() => onAdjust(15)}
             icon={<Plus className="size-3" aria-hidden="true" strokeWidth={2.5} />}
           />
@@ -118,7 +120,7 @@ export function RestTimerBar({
             type="button"
             onClick={onToggleMute}
             aria-pressed={muted}
-            aria-label={muted ? "Unmute the rest alert" : "Mute the rest alert"}
+            aria-label={muted ? tw("unmuteRest") : tw("muteRest")}
             className="grid size-8 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-ink-800 hover:text-fg"
           >
             {muted ? (
@@ -133,7 +135,7 @@ export function RestTimerBar({
             onClick={onSkip}
             icon={<SkipForward className="size-3.5" aria-hidden="true" />}
           >
-            Skip
+            {tw("skipRest")}
           </Button>
         </div>
       </div>

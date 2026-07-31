@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 
 import {
   AxisText,
@@ -40,6 +41,8 @@ export function StackedAreaChart({
   formatX: (iso: string) => string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const t = useTranslations("analytics");
+  const tm = useTranslations("macros");
 
   const ticks = useMemo(() => {
     const max = Math.max(...data.map((d) => d.protein + d.carbs + d.fats), 1);
@@ -83,7 +86,7 @@ export function StackedAreaChart({
                 width={width}
                 height={height}
                 role="img"
-                aria-label="Macro composition over time"
+                aria-label={t("macroChartAria")}
                 className="overflow-visible"
               >
                 {ticks.map((tick) => (
@@ -155,7 +158,7 @@ export function StackedAreaChart({
                   containerWidth={width}
                   title={formatX(data[hover]!.x)}
                   rows={MACRO_META.map((series) => ({
-                    label: series.label,
+                    label: tm(series.labelKey),
                     value: `${Math.round(data[hover]![series.key])}g`,
                     color: series.color,
                   }))}
@@ -166,7 +169,7 @@ export function StackedAreaChart({
         }}
       </ChartCanvas>
 
-      <ChartLegend items={MACRO_META.map((m) => ({ label: m.label, color: m.color }))} />
+      <ChartLegend items={MACRO_META.map((m) => ({ label: tm(m.labelKey), color: m.color }))} />
     </div>
   );
 }

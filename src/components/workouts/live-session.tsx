@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -220,6 +221,9 @@ export function LiveSession({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const tw = useTranslations("workouts");
+  const locale = useLocale();
+  const tpl = useTranslations("templates");
   const [pending, startTransition] = useTransition();
 
   // Seeded with lazy initialisers so a prefill lands before the first paint and
@@ -397,7 +401,7 @@ export function LiveSession({
     startApplying(async () => {
       const result = await getTemplatePrefill(id);
       if (!result.ok) {
-        toast.error("Couldn't start from that template", result.error);
+        toast.error(tpl("startFailed"), result.error);
         return;
       }
       // ActionResult types `data` as optional, so this is a type guard rather
@@ -542,7 +546,7 @@ export function LiveSession({
       const result = await saveRestTarget(exercise.name, seconds);
       // A failed persist must not interrupt the session — the target is already
       // live for today either way.
-      if (!result.ok) toast.error("Rest target not saved", result.error);
+      if (!result.ok) toast.error(tw("restTargetFailed"), result.error);
     });
   }
 
@@ -584,7 +588,7 @@ export function LiveSession({
       const result = await saveWorkoutTemplate(draft);
       if (!result.ok) {
         setTemplateErrors(result.fieldErrors);
-        toast.error("Couldn't save the template", result.error);
+        toast.error(tpl("saveFailedTitle"), result.error);
         return;
       }
       setTemplateErrors(undefined);
@@ -592,7 +596,7 @@ export function LiveSession({
       // This session becomes the template's first run, which is what makes
       // "last used" honest the moment it is saved.
       setTemplateId(result.data ?? null);
-      toast.success("Template saved", "Start your next session from it in one tap.");
+      toast.success(tpl("templateSaved"), tpl("startFromItBody"));
     });
   }
 
@@ -615,7 +619,7 @@ export function LiveSession({
       });
 
       // Success redirects to the new session; only failures return.
-      if (result && !result.ok) toast.error("Couldn't save the workout", result.error);
+      if (result && !result.ok) toast.error(tw("saveWorkoutFailed"), result.error);
     });
   }
 
@@ -627,12 +631,12 @@ export function LiveSession({
       <div className="sf-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p className="sf-eyebrow">Session in progress</p>
+            <p className="sf-eyebrow">{tw("sessionInProgress")}</p>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Name this session"
-              aria-label="Session name"
+              placeholder={tw("nameThisSession")}
+              aria-label={tw("sessionNameAria")}
               list="session-templates"
               className="mt-2 w-full bg-transparent font-display text-[26px] font-semibold tracking-[-0.035em] text-fg placeholder:text-fg-faint focus:outline-none sm:text-[30px]"
             />
@@ -683,19 +687,20 @@ export function LiveSession({
                     {exercise.name}
                   </h3>
                   <p className="sf-tabular mt-0.5 font-mono text-[11px] text-fg-faint">
-                    {exercise.sets.length} {exercise.sets.length === 1 ? "set" : "sets"} ·{" "}
+                    {tw("setCount", { count: exercise.sets.length })} ·{" "}
                     {formatNumber(exerciseVolume)} kg volume
                   </p>
                   {exercise.lastPerformedOn && exercise.lastTopSet && (
                     <p className="sf-tabular mt-0.5 font-mono text-[11px] text-fg-faint">
-                      Last {formatDayTick(exercise.lastPerformedOn)} · {exercise.lastTopSet}
+                      {tw("lastPerformed", { date: formatDayTick(exercise.lastPerformedOn, locale) })} ·{" "}
+                      {exercise.lastTopSet}
                     </p>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setRestTargetFor(exercise.id)}
-                  aria-label={`Rest target for ${exercise.name}, currently ${formatDuration(restTarget)}`}
+                  aria-label={tw("restTargetAria", { exercise: exercise.name, duration: formatDuration(restTarget) })}
                   className="sf-tabular flex shrink-0 items-center gap-1 rounded-lg border border-line bg-ink-850 px-2 py-1.5 font-mono text-[11px] text-fg-muted transition-colors hover:border-volt/40 hover:text-fg"
                 >
                   <Timer className="size-3" aria-hidden="true" />
@@ -704,7 +709,7 @@ export function LiveSession({
                 <button
                   type="button"
                   onClick={() => removeExercise(exercise.id)}
-                  aria-label={`Remove ${exercise.name}`}
+                  aria-label={tw("removeExerciseAria", { exercise: exercise.name })}
                   className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-critical/10 hover:text-critical"
                 >
                   <X className="size-4" aria-hidden="true" />
@@ -715,9 +720,9 @@ export function LiveSession({
                 <div className="grid grid-cols-[1.75rem_1fr_1fr_1fr_2rem] items-center gap-2 pb-2">
                   <span className="sf-eyebrow">#</span>
                   <span className="sf-eyebrow">kg</span>
-                  <span className="sf-eyebrow">Reps</span>
-                  <span className="sf-eyebrow">Rest s</span>
-                  <span className="sr-only">Remove set</span>
+                  <span className="sf-eyebrow">{tw("reps")}</span>
+                  <span className="sf-eyebrow">{tw("restSeconds")}</span>
+                  <span className="sr-only">{tw("removeSetShort")}</span>
                 </div>
 
                 <div className="space-y-1.5">
@@ -738,7 +743,7 @@ export function LiveSession({
                           onClick={() => toggleSetComplete(exercise.id, set.id)}
                           aria-pressed={done}
                           aria-label={
-                            done ? `Mark set ${index + 1} incomplete` : `Complete set ${index + 1}`
+                            done ? tw("markIncomplete", { n: index + 1 }) : tw("markComplete", { n: index + 1 })
                           }
                           className={cn(
                             "sf-tabular grid size-7 place-items-center rounded-full border font-mono text-[11.5px] transition-colors",
@@ -757,7 +762,7 @@ export function LiveSession({
                           value={set.weight}
                           onChange={(value) => updateSet(exercise.id, set.id, { weight: value })}
                           placeholder="0"
-                          label={`Set ${index + 1} weight in kilograms`}
+                          label={tw("setWeightAria", { n: index + 1 })}
                           step="0.5"
                           carried={set.carried}
                         />
@@ -765,20 +770,20 @@ export function LiveSession({
                           value={set.reps}
                           onChange={(value) => updateSet(exercise.id, set.id, { reps: value })}
                           placeholder="0"
-                          label={`Set ${index + 1} reps`}
+                          label={tw("setRepsAria", { n: index + 1 })}
                           carried={set.carried}
                         />
                         <SetInput
                           value={set.rest}
                           onChange={(value) => updateSet(exercise.id, set.id, { rest: value })}
                           placeholder="—"
-                          label={`Set ${index + 1} rest in seconds`}
+                          label={tw("setRestAria", { n: index + 1 })}
                           muted
                         />
                         <button
                           type="button"
                           onClick={() => removeSet(exercise.id, set.id)}
-                          aria-label={`Remove set ${index + 1}`}
+                          aria-label={tw("removeSetAria", { n: index + 1 })}
                           disabled={exercise.sets.length === 1}
                           className="grid size-8 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-critical/10 hover:text-critical disabled:pointer-events-none disabled:opacity-25"
                         >
@@ -795,7 +800,7 @@ export function LiveSession({
                   className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong text-[12.5px] font-medium text-fg-muted transition-colors hover:border-volt/40 hover:bg-volt/[0.05] hover:text-fg"
                 >
                   <Plus className="size-3.5" aria-hidden="true" strokeWidth={2.5} />
-                  Add set
+                  {tw("addSet")}
                 </button>
               </div>
             </motion.section>
@@ -808,14 +813,14 @@ export function LiveSession({
         {exercises.length === 0 && templates.length > 0 && (
           <div className="mb-5 border-b border-line pb-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="sf-eyebrow">Start from a template</p>
+              <p className="sf-eyebrow">{tw("startFromTemplate")}</p>
               <ButtonLink
                 href="/workouts/templates"
                 variant="ghost"
                 size="sm"
                 icon={<ClipboardList className="size-3.5" aria-hidden="true" />}
               >
-                Manage
+                {tw("manage")}
               </ButtonLink>
             </div>
 
@@ -837,12 +842,12 @@ export function LiveSession({
             </div>
 
             <p className="mt-3 text-[12px] leading-relaxed text-fg-faint">
-              Every box opens with the weight and reps you actually lifted last time.
+              {tw("prefillNote")}
             </p>
           </div>
         )}
 
-        <p className="sf-eyebrow">Add an exercise</p>
+        <p className="sf-eyebrow">{tw("addExercise")}</p>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -853,8 +858,8 @@ export function LiveSession({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search or type a new exercise"
-            aria-label="Exercise name"
+            placeholder={tw("addExercisePlaceholder")}
+            aria-label={tw("exerciseNameAria")}
             className="h-11 flex-1 rounded-xl border border-line bg-ink-850 px-3.5 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
           />
           <Button type="submit" variant="secondary" disabled={!query.trim()}>
@@ -877,9 +882,7 @@ export function LiveSession({
 
         {exercises.length === 0 && (
           <p className="mt-4 text-[12.5px] leading-relaxed text-fg-faint">
-            Pick your first movement. Tap a set&apos;s number the moment you finish it — that
-            marks it done, starts your rest clock and opens the next set. You only ever type
-            weight and reps; the rest is measured from the gap between those taps.
+            {tw("firstMovementBody")}
           </p>
         )}
 
@@ -893,7 +896,7 @@ export function LiveSession({
               onClick={requestPlan}
               icon={<Sparkles className="size-3.5" aria-hidden="true" />}
             >
-              {plan ? "Suggest another session" : "Suggest a session"}
+              {plan ? tw("suggestAnother") : tw("suggestSession")}
             </Button>
 
             {planError && (
@@ -916,7 +919,7 @@ export function LiveSession({
                     </p>
                   </div>
                   <Button size="sm" onClick={() => applyPlan(plan)}>
-                    Add all
+                    {tw("addAll")}
                   </Button>
                 </div>
 
@@ -932,9 +935,8 @@ export function LiveSession({
                 </ul>
 
                 <p className="mt-3 text-[11.5px] leading-relaxed text-fg-faint">
-                  Based on what you&apos;ve trained recently. Weights are left blank — you set
-                  those.
-                </p>
+            {tw("suggestionNote")}
+          </p>
               </motion.div>
             )}
           </div>
@@ -944,14 +946,14 @@ export function LiveSession({
       {/* Notes */}
       <div className="sf-card p-5 sm:p-6">
         <label htmlFor="session-notes" className="sf-eyebrow">
-          Session notes
+          {tw("sessionNotes")}
         </label>
         <textarea
           id="session-notes"
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={3}
-          placeholder="Felt strong on the top set. Left elbow a bit cranky on the last exercise."
+          placeholder={tw("notesPlaceholder")}
           className="mt-3 w-full resize-y rounded-xl border border-line bg-ink-850 px-3.5 py-3 text-[14px] leading-relaxed text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
         />
       </div>
@@ -962,7 +964,7 @@ export function LiveSession({
           ancestor positions against that ancestor and scrolls away exactly when
           the lifter is watching it. */}
       <div
-        className="fixed inset-x-0 bottom-16 z-40 border-t border-line bg-ink-950/92 px-4 py-3 backdrop-blur-xl lg:bottom-0 lg:left-[248px] lg:px-10"
+        className="fixed inset-x-0 bottom-16 z-40 border-t border-line bg-ink-950/92 px-4 py-3 backdrop-blur-xl lg:bottom-0 lg:start-[248px] lg:px-10"
         style={{ paddingBottom: "calc(0.75rem + var(--sf-safe-bottom))" }}
       >
         {restingExercise && (
@@ -981,8 +983,8 @@ export function LiveSession({
 
         <div className="mx-auto flex max-w-6xl items-center gap-3">
           <div className="hidden items-center gap-5 sm:flex">
-            <Metric label="Sets" value={String(totals.sets)} />
-            <Metric label="Volume" value={`${formatNumber(totals.volume)} kg`} />
+            <Metric label={tw("setsLabel")} value={String(totals.sets)} />
+            <Metric label={tw("volume")} value={`${formatNumber(totals.volume)} kg`} />
           </div>
 
           <div className="flex flex-1 items-center gap-3 sm:hidden">
@@ -990,7 +992,7 @@ export function LiveSession({
               {formatDuration(elapsed)}
             </span>
             <span className="sf-tabular font-mono text-[12px] text-fg-faint">
-              {totals.sets} sets · {formatNumber(totals.volume)} kg
+              {tw("setCount", { count: totals.sets })} · {formatNumber(totals.volume)} kg
             </span>
           </div>
 
@@ -1002,14 +1004,14 @@ export function LiveSession({
                 setTemplateEditorOpen(true);
               }}
               disabled={totals.sets === 0 || pending}
-              aria-label="Save this session as a template"
+              aria-label={tw("saveThisAsTemplate")}
               icon={<Bookmark className="size-4" aria-hidden="true" />}
               className="px-3 sm:px-5"
             >
-              <span className="hidden sm:inline">Save as template</span>
+              <span className="hidden sm:inline">{tw("saveAsTemplate")}</span>
             </Button>
             <Button variant="ghost" onClick={() => setConfirmDiscard(true)} disabled={pending}>
-              Discard
+              {tw("discard")}
             </Button>
             <Button
               onClick={finish}
@@ -1017,7 +1019,7 @@ export function LiveSession({
               disabled={totals.sets === 0}
               icon={<Check className="size-4" aria-hidden="true" strokeWidth={2.5} />}
             >
-              Finish
+              {tw("finishSession")}
             </Button>
           </div>
         </div>
@@ -1041,16 +1043,16 @@ export function LiveSession({
         fieldErrors={templateErrors}
         initial={templateEditorOpen ? templateDraftFromSession() : null}
         knownExercises={knownExercises}
-        title="Save as template"
+        title={tw("saveAsTemplate")}
       />
 
       <ConfirmDialog
         open={confirmDiscard}
         onClose={() => setConfirmDiscard(false)}
         onConfirm={() => router.push("/workouts")}
-        title="Discard this session?"
-        description="Nothing has been saved yet. Every exercise and set on this screen will be lost."
-        confirmLabel="Discard"
+        title={tw("discardTitle")}
+        description={tw("discardBody")}
+        confirmLabel={tw("discard")}
       />
     </div>
   );

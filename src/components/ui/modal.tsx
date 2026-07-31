@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
@@ -32,6 +33,7 @@ export function Modal({
   className,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const t = useTranslations("common");
 
   useEffect(() => {
     if (!open) return;
@@ -104,7 +106,7 @@ export function Modal({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close dialog"
+                aria-label={t("close")}
                 className="rounded-lg p-1.5 text-fg-faint transition-colors hover:bg-ink-800 hover:text-fg"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -130,7 +132,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = "Delete",
+  confirmLabel,
   loading = false,
 }: {
   open: boolean;
@@ -141,6 +143,8 @@ export function ConfirmDialog({
   confirmLabel?: string;
   loading?: boolean;
 }) {
+  const t = useTranslations("common");
+
   return (
     <Modal
       open={open}
@@ -151,10 +155,10 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={loading}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button variant="danger" onClick={onConfirm} loading={loading}>
-            {confirmLabel}
+            {confirmLabel ?? t("delete")}
           </Button>
         </>
       }

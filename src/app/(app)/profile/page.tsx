@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { ArrowUpRight, Mail, ShieldCheck } from "lucide-react";
@@ -10,13 +11,22 @@ import { PageHeader } from "@/components/ui/card";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { getToday } from "@/lib/dates";
 import { activityMeta, buildPlan, goalMeta } from "@/lib/fitness";
-import { formatNumber, initials } from "@/lib/format";
+import { dateFnsLocaleFor, formatNumber, initials } from "@/lib/format";
 import { getWeightLogs } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Profile" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("profile");
+  return { title: t("title") };
+}
 
 export default async function ProfilePage() {
   const { user, profile } = await requireOnboardedProfile();
+  const [t, tg, tm, locale] = await Promise.all([
+    getTranslations("profile"),
+    getTranslations("goals"),
+    getTranslations("macros"),
+    getLocale(),
+  ]);
   const [logs, today] = await Promise.all([getWeightLogs(365), getToday()]);
 
   const plan = buildPlan(
@@ -32,14 +42,16 @@ export default async function ProfilePage() {
 
   const goal = goalMeta(profile.goal);
   const activity = activityMeta(profile.activity_level);
-  const memberSince = format(parseISO(profile.created_at), "MMMM yyyy");
+  const memberSince = format(parseISO(profile.created_at), "MMMM yyyy", {
+    locale: dateFnsLocaleFor(locale),
+  });
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Account"
-        title="Profile"
-        description="Your stats, your weigh-ins, and the account they belong to."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("subtitle")}
         action={<SignOutButton />}
       />
 
@@ -60,7 +72,7 @@ export default async function ProfilePage() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="size-3.5 text-fg-faint" aria-hidden="true" />
-              Member since {memberSince}
+              {t("memberSince", { date: memberSince })}
             </span>
           </p>
         </div>
@@ -70,9 +82,9 @@ export default async function ProfilePage() {
           className="flex items-center gap-3 rounded-xl border border-line bg-ink-850 px-4 py-3 transition-colors hover:border-line-strong hover:bg-ink-800"
         >
           <div>
-            <p className="sf-eyebrow">Current goal</p>
+            <p className="sf-eyebrow">{t("currentGoal")}</p>
             <p className="mt-1 text-[13px] font-medium text-fg">
-              {goal.label} · {formatNumber(plan.targetCalories)} kcal
+              {tg(goal.value)} · {formatNumber(plan.targetCalories, locale)} kcal
             </p>
           </div>
           <ArrowUpRight className="size-4 text-fg-faint" aria-hidden="true" />
@@ -90,20 +102,20 @@ export default async function ProfilePage() {
 
       {/* Current derived values, for reference */}
       <section className="sf-card p-5 sm:p-6">
-        <p className="sf-eyebrow">Currently applied</p>
+        <p className="sf-eyebrow">{t("applied")}</p>
         <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-          What the app is using right now
+          {t("appliedTitle")}
         </h2>
 
         <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
-          <Cell label="BMR" value={`${formatNumber(plan.bmr)} kcal`} />
-          <Cell label="TDEE" value={`${formatNumber(plan.tdee)} kcal`} />
-          <Cell label="Target" value={`${formatNumber(plan.targetCalories)} kcal`} />
-          <Cell label="Activity" value={`×${activity.multiplier}`} />
-          <Cell label="Protein" value={`${plan.proteinG} g`} />
-          <Cell label="Carbs" value={`${plan.carbsG} g`} />
-          <Cell label="Fats" value={`${plan.fatsG} g`} />
-          <Cell label="Weigh-ins" value={String(logs.length)} />
+          <Cell label={tg("bmr")} value={`${formatNumber(plan.bmr)} kcal`} />
+          <Cell label={tg("tdee")} value={`${formatNumber(plan.tdee)} kcal`} />
+          <Cell label={tg("target")} value={`${formatNumber(plan.targetCalories)} kcal`} />
+          <Cell label={t("activity")} value={`×${activity.multiplier}`} />
+          <Cell label={tm("protein")} value={`${plan.proteinG} g`} />
+          <Cell label={tm("carbs")} value={`${plan.carbsG} g`} />
+          <Cell label={tm("fats")} value={`${plan.fatsG} g`} />
+          <Cell label={t("weighIns")} value={String(logs.length)} />
         </dl>
       </section>
     </div>

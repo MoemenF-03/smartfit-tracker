@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { MIRROR_TIME_AXIS_IN_RTL } from "@/lib/locale";
 
 import { cn } from "@/lib/utils";
 
@@ -28,10 +29,10 @@ export const CHART_COLORS = {
 
 export type SeriesKey = "protein" | "carbs" | "fats";
 
-export const MACRO_META: { key: SeriesKey; label: string; color: string }[] = [
-  { key: "protein", label: "Protein", color: CHART_COLORS.protein },
-  { key: "carbs", label: "Carbs", color: CHART_COLORS.carbs },
-  { key: "fats", label: "Fats", color: CHART_COLORS.fats },
+export const MACRO_META: { key: SeriesKey; labelKey: string; color: string }[] = [
+  { key: "protein", labelKey: "protein", color: CHART_COLORS.protein },
+  { key: "carbs", labelKey: "carbs", color: CHART_COLORS.carbs },
+  { key: "fats", labelKey: "fats", color: CHART_COLORS.fats },
 ];
 
 /** Width/height of an element, kept current through resizes. */
@@ -165,9 +166,20 @@ export function ChartCanvas({
 }) {
   const [ref, { width }] = useMeasure<HTMLDivElement>();
 
+  /**
+   * Chart geometry is pinned LTR in every locale.
+   *
+   * Time reads left-to-right here even under `dir="rtl"` — see
+   * MIRROR_TIME_AXIS_IN_RTL. Without this the inherited direction flips how the
+   * browser resolves `text-anchor` on the axis and reference labels, and they
+   * render off the edge of the plot.
+   */
+  const dir = MIRROR_TIME_AXIS_IN_RTL ? undefined : ("ltr" as const);
+
   return (
     <div
       ref={ref}
+      dir={dir}
       className={cn("relative w-full touch-pan-y", className)}
       style={{ height }}
       onPointerMove={onPointerMove}

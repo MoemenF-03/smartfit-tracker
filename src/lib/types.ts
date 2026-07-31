@@ -297,11 +297,10 @@ export interface TemplateWithItems extends MealTemplate {
   meal_template_items: MealTemplateItem[];
 }
 
-export const MEAL_TEMPLATE_KINDS: { value: MealTemplateKind; label: string }[] =
-  [
-    { value: "meal", label: "Single meal" },
-    { value: "day", label: "Full day" },
-  ];
+export const MEAL_TEMPLATE_KINDS: { value: MealTemplateKind; labelKey: string }[] = [
+  { value: "meal", labelKey: "kindSingle" },
+  { value: "day", labelKey: "kindDay" },
+];
 
 /** `public.ai_review_status` */
 export type AiReviewStatus = "ready" | "insufficient";

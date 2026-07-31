@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -105,12 +106,16 @@ export function TemplateEditorDialog({
   knownExercises: string[];
   title: string;
 }) {
+  const tw = useTranslations("workouts");
+
+  const tc = useTranslations("common");
+  const tpl = useTranslations("templates");
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
-      description="Sets, reps and rest are targets. Weights fill themselves in from what you actually lifted last time."
+      description={tw("templateTargetsNote")}
       className="max-w-2xl"
     >
       {/* Modal only renders children while it is open, so the body mounts fresh
@@ -145,6 +150,9 @@ function EditorBody({
   onSubmit: (draft: TemplateDraft) => void;
   onClose: () => void;
 }) {
+  const tw = useTranslations("workouts");
+  const tc = useTranslations("common");
+  const tpl = useTranslations("templates");
   const datalistId = useId();
   const [name, setName] = useState(initial?.name ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
@@ -211,10 +219,10 @@ function EditorBody({
   return (
     <div className="space-y-5">
       <Input
-        label="Template name"
+        label={tw("templateName")}
         value={name}
         onChange={(event) => setName(event.target.value)}
-        placeholder="Leg Day"
+        placeholder={tw("legDayPlaceholder")}
         error={fieldErrors?.name}
       />
 
@@ -226,10 +234,10 @@ function EditorBody({
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[13px] font-medium tracking-tight text-fg-muted">Exercises</p>
+          <p className="text-[13px] font-medium tracking-tight text-fg-muted">{tw("exercisesLabel")}</p>
           {rows.length > 0 && (
             <p className="sf-tabular font-mono text-[11.5px] text-fg-faint">
-              {rows.length} {rows.length === 1 ? "exercise" : "exercises"} · {totalSets} sets
+              {tw("exerciseCount", { count: rows.length })} · {tw("setCount", { count: totalSets })}
             </p>
           )}
         </div>
@@ -241,8 +249,8 @@ function EditorBody({
                 value={row.name}
                 onChange={(event) => patchRow(row.id, { name: event.target.value })}
                 list={datalistId}
-                placeholder="Exercise name"
-                aria-label={`Exercise ${index + 1} name`}
+                placeholder={tw("exerciseNameAria")}
+                aria-label={tw("exerciseNameNumbered", { n: index + 1 })}
                 className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-ink-900 px-3 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
               />
               <button
@@ -266,7 +274,7 @@ function EditorBody({
               <button
                 type="button"
                 onClick={() => removeRow(row.id)}
-                aria-label={`Remove ${row.name || `exercise ${index + 1}`}`}
+                aria-label={tw("deleteTemplateAria", { name: row.name || tw("exerciseNumbered", { n: index + 1 }) })}
                 className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-critical/10 hover:text-critical"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -274,15 +282,15 @@ function EditorBody({
             </div>
 
             <div className="mt-2.5 grid grid-cols-4 gap-2">
-              <NumericCell label="Sets">
+              <NumericCell label={tw("setsLabel")}>
                 <SetInput
                   value={row.sets}
                   onChange={(value) => patchRow(row.id, { sets: value })}
                   placeholder={DEFAULT_SETS}
-                  label={`${row.name || `Exercise ${index + 1}`} target sets`}
+                  label={tw("targetSetsAria", { name: row.name || tw("exerciseNumbered", { n: index + 1 }) })}
                 />
               </NumericCell>
-              <NumericCell label="Reps">
+              <NumericCell label={tw("reps")}>
                 <SetInput
                   value={row.reps}
                   onChange={(value) => patchRow(row.id, { reps: value })}
@@ -290,22 +298,22 @@ function EditorBody({
                   label={`${row.name || `Exercise ${index + 1}`} target reps`}
                 />
               </NumericCell>
-              <NumericCell label="Rest s">
+              <NumericCell label={tw("restSeconds")}>
                 <SetInput
                   value={row.rest}
                   onChange={(value) => patchRow(row.id, { rest: value })}
                   placeholder={DEFAULT_REST}
-                  label={`${row.name || `Exercise ${index + 1}`} rest target in seconds`}
+                  label={tw("restTargetSecondsAria", { name: row.name || tw("exerciseNumbered", { n: index + 1 }) })}
                   step="5"
                   muted
                 />
               </NumericCell>
-              <NumericCell label="Start kg">
+              <NumericCell label={tw("startKg")}>
                 <SetInput
                   value={row.weight}
                   onChange={(value) => patchRow(row.id, { weight: value })}
                   placeholder="—"
-                  label={`${row.name || `Exercise ${index + 1}`} starting weight in kilograms`}
+                  label={tw("startWeightAria", { name: row.name || tw("exerciseNumbered", { n: index + 1 }) })}
                   step="0.5"
                   muted
                 />
@@ -333,8 +341,8 @@ function EditorBody({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search or type a new exercise"
-            aria-label="Exercise to add"
+            placeholder={tw("addExercisePlaceholder")}
+            aria-label={tw("exerciseToAdd")}
             list={datalistId}
             className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-ink-900 px-3 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
           />
@@ -367,22 +375,22 @@ function EditorBody({
       </div>
 
       <Textarea
-        label="Notes"
+        label={tw("templateNotes")}
         value={notes}
         onChange={(event) => setNotes(event.target.value)}
         rows={2}
-        placeholder="Warm up the hips first. Squat depth over load."
-        hint="Optional — shown when you start a session from this template."
+        placeholder={tw("templateNotesPlaceholder")}
+        hint={tw("templateNotesHint")}
       />
 
       {/* Reproduces Modal's footer treatment. The buttons live inside the body
           because that is where the draft state lives. */}
       <div className="-mx-5 -mb-5 flex justify-end gap-2 border-t border-line px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
         <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
+          {tc("cancel")}
         </Button>
         <Button onClick={submit} loading={pending}>
-          Save template
+          {tpl("saveTemplate")}
         </Button>
       </div>
     </div>

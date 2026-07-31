@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, BookmarkPlus, Plus, Trash2 } from "lucide-react";
@@ -43,7 +44,10 @@ export function MealsPanel({
   aiEnabled: boolean;
   templates: TemplateWithItems[];
 }) {
+  const t = useTranslations("nutrition");
+  const tMeals = useTranslations("meals");
   const router = useRouter();
+  const tt = useTranslations("toasts");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
 
@@ -86,13 +90,13 @@ export function MealsPanel({
 
       if (!result.ok) {
         setFieldErrors(result.fieldErrors);
-        toast.error("Couldn't log that meal", result.error);
+        toast.error(tt("logFailed"), tt(result.error));
         return;
       }
 
       setFieldErrors(undefined);
       setDialogOpen(false);
-      toast.success("Meal logged", `${draft.name} added to ${draft.type}.`);
+      toast.success(tt("mealLogged"), draft.name);
       router.refresh();
     });
   }
@@ -103,9 +107,9 @@ export function MealsPanel({
       applyOptimistic({ kind: "remove", id: meal.id });
       const result = await deleteMeal(meal.id);
       if (!result.ok) {
-        toast.error("Couldn't delete", result.error);
+        toast.error(tt("deleteFailed"), tt(result.error));
       } else {
-        toast.success("Meal removed", meal.name);
+        toast.success(tt("mealRemoved"), meal.name);
       }
       router.refresh();
     });
@@ -116,10 +120,10 @@ export function MealsPanel({
     startTransition(async () => {
       const result = await createMealTemplateFromMeal(meal.id, meal.name);
       if (!result.ok) {
-        toast.error("Couldn't save that meal", result.error);
+        toast.error(tt("saveFailed"), tt(result.error));
         return;
       }
-      toast.success("Saved as a template", `${meal.name} is in the Templates list.`);
+      toast.success(tt("templateSaved"), meal.name);
       router.refresh();
     });
   }
@@ -141,7 +145,7 @@ export function MealsPanel({
               onClick={() => setSaveDayOpen(true)}
               icon={<BookmarkPlus className="size-3.5" aria-hidden="true" />}
             >
-              Save day
+              {t("saveDay")}
             </Button>
           )}
         </div>
@@ -155,7 +159,7 @@ export function MealsPanel({
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
                 <div className="flex items-baseline gap-2.5">
                   <h3 className="font-display text-[15px] font-semibold tracking-tight text-fg">
-                    {slot.label}
+                    {tMeals(slot.value)}
                   </h3>
                   {slotMeals.length > 0 && (
                     <span className="sf-tabular font-mono text-[11.5px] text-fg-faint">
@@ -169,7 +173,7 @@ export function MealsPanel({
                   className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-ink-850 px-2.5 text-[12px] font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
                 >
                   <Plus className="size-3.5" aria-hidden="true" strokeWidth={2.5} />
-                  Add
+                  {t("addTo")}
                 </button>
               </div>
 
@@ -180,7 +184,7 @@ export function MealsPanel({
                   className="flex w-full items-center gap-2 px-4 py-4 text-left text-[13px] text-fg-faint transition-colors hover:bg-ink-850 hover:text-fg-muted sm:px-5"
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
-                  Nothing logged for {slot.label.toLowerCase()} yet
+                  {t("nothingLoggedFor", { slot: tMeals(slot.value).toLowerCase() })}
                 </button>
               ) : (
                 <ul className="divide-y divide-line">
@@ -196,7 +200,7 @@ export function MealsPanel({
                         className="group flex items-center gap-3 px-4 py-3 sm:px-5"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[14px] font-medium text-fg">{meal.name}</p>
+                          <p className="truncate text-[14px] font-medium text-fg"><bdi>{meal.name}</bdi></p>
                           <p className="sf-tabular mt-1 font-mono text-[11.5px] text-fg-faint">
                             {/* `== null` first: every row logged before the
                                 quantity column existed would otherwise read
@@ -218,7 +222,7 @@ export function MealsPanel({
                           type="button"
                           onClick={() => handleBookmark(meal)}
                           disabled={pending}
-                          aria-label={`Save ${meal.name} as a template`}
+                          aria-label={t("saveAsTemplateAria", { name: meal.name })}
                           className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-volt/10 hover:text-volt disabled:pointer-events-none disabled:opacity-40"
                         >
                           <Bookmark className="size-3.5" aria-hidden="true" />
@@ -227,7 +231,7 @@ export function MealsPanel({
                         <button
                           type="button"
                           onClick={() => setConfirmTarget(meal)}
-                          aria-label={`Delete ${meal.name}`}
+                          aria-label={t("deleteMealAria", { name: meal.name })}
                           className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-critical/10 hover:text-critical"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
@@ -264,8 +268,8 @@ export function MealsPanel({
         open={confirmTarget !== null}
         onClose={() => setConfirmTarget(null)}
         onConfirm={() => confirmTarget && handleDelete(confirmTarget)}
-        title="Delete this meal?"
-        description={`"${confirmTarget?.name ?? ""}" will be removed from this day's log. This can't be undone.`}
+        title={t("deleteMeal")}
+        description={t("deleteMealBody", { name: confirmTarget?.name ?? "" })}
       />
     </>
   );

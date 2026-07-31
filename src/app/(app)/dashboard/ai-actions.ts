@@ -1,6 +1,7 @@
 "use server";
 
 import { isAiConfigured } from "@/lib/ai/gemini";
+import { getTranslations } from "next-intl/server";
 import { generateReview } from "@/lib/ai/review";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { dateRange, getToday } from "@/lib/dates";
@@ -68,7 +69,7 @@ export async function generateReviewAction(
   // and a catch would swallow that and hand a half-onboarded user a bogus error.
   const { user, profile } = await requireOnboardedProfile();
 
-  if (!isAiConfigured) return { ok: false, error: "AI is not configured." };
+  if (!isAiConfigured) return { ok: false, error: (await getTranslations("ai"))("notConfigured") };
 
   // An unrecognised word falls back to 'manual', which is the gated path — a
   // garbage value must not land on the cheaper cadence check.
@@ -82,7 +83,7 @@ export async function generateReviewAction(
   const latest = await getLatestAiReview();
 
   const gate =
-    kind === "auto" ? autoGate(latest, profile.goal) : await manualGate();
+    kind === "auto" ? await autoGate(latest, profile.goal) : await manualGate();
   if (gate) return { ok: false, error: gate };
 
   const [meals, sessions, weightLogs] = await Promise.all([
@@ -142,7 +143,7 @@ export async function generateReviewAction(
       end,
       kind,
       digest: metrics.digest,
-      content: insufficientContent(readiness),
+      content: insufficientContent(readiness, await getTranslations("coach")),
     });
     if (failure) return { ok: false, error: failure };
 
@@ -182,17 +183,18 @@ export async function generateReviewAction(
  * timestamptz and the comparison is timezone-free, which is why this is not a
  * getToday() question.
  */
-function autoGate(latest: AiReview | null, goal: AiReview["goal"]): string | null {
+async function autoGate(latest: AiReview | null, goal: AiReview["goal"]): Promise<string | null> {
   if (!latest) return null;
   if (latest.goal !== goal) return null;
 
   const ageMs = Date.now() - new Date(latest.created_at).getTime();
   if (ageMs >= REVIEW_STALE_DAYS * DAY_MS) return null;
 
-  return "Your latest review is still current.";
+  return (await getTranslations("coach"))("stillCurrent");
 }
 
 async function manualGate(): Promise<string | null> {
+  const t = await getTranslations("coach");
   try {
     const [day, week] = await Promise.all([
       getAiReviewCountSince(new Date(Date.now() - DAY_MS).toISOString()),
@@ -200,14 +202,14 @@ async function manualGate(): Promise<string | null> {
     ]);
 
     if (day >= MANUAL_MAX_PER_DAY || week >= MANUAL_MAX_PER_WEEK) {
-      return "Free-tier AI limit reached. Try again later — your last review is still on screen.";
+      return t("quotaReached");
     }
     return null;
   } catch {
     // getAiReviewCountSince throws by design: the count IS the rate limit, so an
     // unreadable count fails closed. A retry costs the user nothing; failing
     // open costs them the day's quota.
-    return "Could not check your review quota. Try again in a moment.";
+    return t("quotaUnknown");
   }
 }
 
@@ -245,22 +247,29 @@ async function storeReview(input: {
     content: input.content,
   });
 
-  return error ? `Could not save the review: ${error.message}` : null;
+  return error
+    ? (await getTranslations("coach"))("saveFailed", { reason: error.message })
+    : null;
 }
 
 /**
  * The "not enough logged yet" body, written into a real row so the card can show
  * when it last looked without re-deriving coverage on every dashboard load.
  */
-function insufficientContent(readiness: ReviewReadiness): AiReviewContent {
+function insufficientContent(
+  readiness: ReviewReadiness,
+  t: (key: string, values?: Record<string, number>) => string,
+): AiReviewContent {
   return {
-    headline: "Not enough logged to review yet",
+    headline: t("insufficientHeadline"),
     // Never "on_track": a thin log is not evidence that anything is working.
     verdict: "adjust",
     assessment:
-      `A month of numbers only means something with two of the three logs filled in — ` +
-      `${MIN_NUTRITION_DAYS} days of meals, ${MIN_SESSIONS} workouts or ${MIN_WEIGH_INS} weigh-ins, ` +
-      `across at least two weeks. Nothing was sent to the AI.`,
+      t("insufficientBody", {
+        days: MIN_NUTRITION_DAYS,
+        sessions: MIN_SESSIONS,
+        weighIns: MIN_WEIGH_INS,
+      }),
     nutrition: { finding: "", action: "" },
     training: { finding: "", action: "", focusLifts: [] },
     actions: [],

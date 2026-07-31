@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
 import { updateProfile, type ProfileFormState } from "@/app/(app)/profile/actions";
@@ -27,9 +28,16 @@ const INITIAL: ProfileFormState = {};
  */
 export function ProfileForm({ profile }: { profile: CompleteProfile }) {
   const router = useRouter();
+  const tt = useTranslations("toasts");
   const toast = useToast();
   const [state, formAction, pending] = useActionState(updateProfile, INITIAL);
   const lastNonce = useRef(0);
+  const t = useTranslations("profile");
+  const tg = useTranslations("goals");
+  const ta = useTranslations("activity");
+  const tOn = useTranslations("onboarding");
+  const tAuth = useTranslations("auth");
+  const tc = useTranslations("common");
 
   const [draft, setDraft] = useState({
     age: String(profile.age),
@@ -44,10 +52,10 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
     lastNonce.current = state.nonce;
 
     if (state.ok) {
-      toast.success("Profile saved", "Your targets have been recalculated.");
+      toast.success(t("savedTitle"), t("savedBody"));
       router.refresh();
     } else if (state.error) {
-      toast.error("Couldn't save", state.error);
+      toast.error(tt("saveFailed"), state.error ? tt(state.error) : undefined);
     }
   }, [state, toast, router]);
 
@@ -78,17 +86,17 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
 
   return (
     <form action={formAction} className="sf-card p-5 sm:p-6" noValidate>
-      <p className="sf-eyebrow">Physical stats</p>
+      <p className="sf-eyebrow">{t("statsEyebrow")}</p>
       <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-        The inputs behind every target
+        {t("statsTitle")}
       </h2>
       <p className="mt-1.5 text-[12.5px] leading-relaxed text-fg-muted">
-        Saving recalculates your BMR, TDEE, calorie target and macro split immediately.
+        {t("statsSubtitle")}
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <Input
-          label="Name"
+          label={tAuth("name")}
           name="full_name"
           defaultValue={profile.full_name ?? ""}
           error={state.fieldErrors?.full_name}
@@ -96,18 +104,18 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
         />
 
         <Input
-          label="Age"
+          label={tOn("age")}
           name="age"
           type="number"
           inputMode="numeric"
-          suffix="yrs"
+          suffix={tc("units.years")}
           value={draft.age}
           onChange={(event) => setDraft((d) => ({ ...d, age: event.target.value }))}
           error={state.fieldErrors?.age}
         />
 
         <Select
-          label="Biological sex"
+          label={tOn("sex")}
           name="gender"
           value={draft.gender}
           onChange={(event) =>
@@ -115,37 +123,37 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
           }
           error={state.fieldErrors?.gender}
         >
-          <option value="male">Male</option>
-          <option value="female">Female</option>
+          <option value="male">{tOn("male")}</option>
+          <option value="female">{tOn("female")}</option>
         </Select>
 
         <Input
-          label="Height"
+          label={tOn("height")}
           name="height_cm"
           type="number"
           inputMode="decimal"
           step="0.5"
-          suffix="cm"
+          suffix={tc("units.cm")}
           value={draft.heightCm}
           onChange={(event) => setDraft((d) => ({ ...d, heightCm: event.target.value }))}
           error={state.fieldErrors?.height_cm}
         />
 
         <Input
-          label="Body weight"
+          label={tOn("bodyWeight")}
           name="weight_kg"
           type="number"
           inputMode="decimal"
           step="0.1"
-          suffix="kg"
+          suffix={tc("units.kg")}
           value={draft.weightKg}
           onChange={(event) => setDraft((d) => ({ ...d, weightKg: event.target.value }))}
           error={state.fieldErrors?.weight_kg}
-          hint={state.fieldErrors?.weight_kg ? undefined : "Also logs today's weigh-in."}
+          hint={state.fieldErrors?.weight_kg ? undefined : t("alsoLogs")}
         />
 
         <Select
-          label="Activity level"
+          label={t("activity")}
           name="activity_level"
           value={draft.activityLevel}
           onChange={(event) =>
@@ -156,7 +164,7 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
         >
           {ACTIVITY_LEVELS.map((level) => (
             <option key={level.value} value={level.value}>
-              {level.label} — {level.description} (×{level.multiplier})
+              {ta(level.value)} — {ta(`${level.value}Body`)} (×{level.multiplier})
             </option>
           ))}
         </Select>
@@ -165,10 +173,10 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
       {/* Live preview of what saving would do */}
       {preview && (
         <dl className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
-          <PreviewCell label="BMR" value={formatNumber(preview.bmr)} />
-          <PreviewCell label="TDEE" value={formatNumber(preview.tdee)} />
+          <PreviewCell label={tg("bmr")} value={formatNumber(preview.bmr)} />
+          <PreviewCell label={tg("tdee")} value={formatNumber(preview.tdee)} />
           <PreviewCell
-            label="Target"
+            label={tg("target")}
             value={formatNumber(preview.targetCalories)}
             accent={changed}
           />
@@ -178,11 +186,14 @@ export function ProfileForm({ profile }: { profile: CompleteProfile }) {
       <div className="mt-6 flex items-center justify-between gap-4 border-t border-line pt-5">
         <p className="text-[12.5px] leading-relaxed text-fg-faint">
           {changed
-            ? `Saving moves your daily target from ${formatNumber(current.targetCalories)} to ${formatNumber(preview!.targetCalories)} kcal.`
-            : "No change to your targets yet."}
+            ? t("willMove", {
+                from: formatNumber(current.targetCalories),
+                to: formatNumber(preview!.targetCalories),
+              })
+            : t("noChange")}
         </p>
         <Button type="submit" loading={pending} className="shrink-0">
-          Save changes
+          {t("saveChanges")}
         </Button>
       </div>
     </form>

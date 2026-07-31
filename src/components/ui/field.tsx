@@ -86,13 +86,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             control,
             "h-12",
             error && "border-critical/60 focus:border-critical focus:ring-critical/20",
-            suffix && "pr-12",
+            suffix && "pe-12",
             className,
           )}
           {...props}
         />
         {suffix && (
-          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-[12px] uppercase tracking-wider text-fg-faint">
+          <span className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 font-mono text-[12px] uppercase tracking-wider text-fg-faint">
             {suffix}
           </span>
         )}
@@ -130,7 +130,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           aria-invalid={error ? true : undefined}
           className={cn(
             control,
-            "h-12 appearance-none pr-10",
+            "h-12 appearance-none pe-10",
             error && "border-critical/60 focus:border-critical focus:ring-critical/20",
             className,
           )}
@@ -139,7 +139,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           {children}
         </select>
         <ChevronDown
-          className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-faint"
+          className="pointer-events-none absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-faint"
           aria-hidden="true"
         />
       </div>

@@ -9,6 +9,19 @@
 
 export type FieldErrors = Record<string, string>;
 
+/**
+ * The translated copy every validator needs.
+ *
+ * Passed in rather than looked up: these helpers are synchronous and are called
+ * from both server actions and Client Components, so neither `getTranslations`
+ * (async, server-only) nor `useTranslations` (hook) can be reached from here.
+ * Build one with `validationCopy()` on the server or `useValidationCopy()` on
+ * the client and thread it through.
+ */
+export interface ValidationCopy {
+  (key: string, values?: Record<string, string | number>): string;
+}
+
 export interface ParsedForm<T> {
   values: T;
   errors: FieldErrors;
@@ -28,16 +41,17 @@ export function requiredText(
   form: FormData,
   key: string,
   errors: FieldErrors,
+  v: ValidationCopy,
   label: string,
   maxLength = 120,
 ): string {
   const value = raw(form, key);
   if (!value) {
-    errors[key] = `${label} is required.`;
+    errors[key] = v("required", { label });
     return "";
   }
   if (value.length > maxLength) {
-    errors[key] = `${label} must be ${maxLength} characters or fewer.`;
+    errors[key] = v("tooLong", { label, max: maxLength });
     return value.slice(0, maxLength);
   }
   return value;
@@ -54,6 +68,7 @@ export function requiredNumber(
   form: FormData,
   key: string,
   errors: FieldErrors,
+  v: ValidationCopy,
   label: string,
   min: number,
   max: number,
@@ -61,16 +76,16 @@ export function requiredNumber(
 ): number {
   const value = raw(form, key);
   if (!value) {
-    errors[key] = `${label} is required.`;
+    errors[key] = v("required", { label });
     return 0;
   }
   const parsed = Number(value.replace(",", "."));
   if (!Number.isFinite(parsed)) {
-    errors[key] = `${label} must be a number.`;
+    errors[key] = v("mustBeNumber", { label });
     return 0;
   }
   if (parsed < min || parsed > max) {
-    errors[key] = `${label} looks off — enter ${min}–${max}${unit}.`;
+    errors[key] = v("looksOff", { label, min, max, unit });
     return parsed;
   }
   return parsed;
@@ -81,6 +96,7 @@ export function optionalNumber(
   form: FormData,
   key: string,
   errors: FieldErrors,
+  v: ValidationCopy,
   label: string,
   min: number,
   max: number,
@@ -89,11 +105,11 @@ export function optionalNumber(
   if (!value) return 0;
   const parsed = Number(value.replace(",", "."));
   if (!Number.isFinite(parsed)) {
-    errors[key] = `${label} must be a number.`;
+    errors[key] = v("mustBeNumber", { label });
     return 0;
   }
   if (parsed < min || parsed > max) {
-    errors[key] = `${label} must be between ${min} and ${max}.`;
+    errors[key] = v("outOfRange", { label, min, max });
     return parsed;
   }
   return parsed;
@@ -112,6 +128,7 @@ export function optionalNullableNumber(
   form: FormData,
   key: string,
   errors: FieldErrors,
+  v: ValidationCopy,
   label: string,
   min: number,
   max: number,
@@ -121,11 +138,11 @@ export function optionalNullableNumber(
   if (!value) return null;
   const parsed = Number(value.replace(",", "."));
   if (!Number.isFinite(parsed)) {
-    errors[key] = `${label} must be a number.`;
+    errors[key] = v("mustBeNumber", { label });
     return null;
   }
   if (parsed < min || parsed > max) {
-    errors[key] = `${label} looks off — enter ${min}–${max}${unit}.`;
+    errors[key] = v("looksOff", { label, min, max, unit });
     return null;
   }
   return parsed;
@@ -136,16 +153,17 @@ export function requiredEnum<T extends string>(
   form: FormData,
   key: string,
   errors: FieldErrors,
+  v: ValidationCopy,
   label: string,
   allowed: readonly T[],
 ): T {
   const value = raw(form, key) as T;
   if (!value) {
-    errors[key] = `${label} is required.`;
+    errors[key] = v("required", { label });
     return allowed[0]!;
   }
   if (!allowed.includes(value)) {
-    errors[key] = `Pick a valid ${label.toLowerCase()}.`;
+    errors[key] = v("pickValid", { label: label.toLowerCase() });
     return allowed[0]!;
   }
   return value;
@@ -155,11 +173,12 @@ export function requiredDate(
   form: FormData,
   key: string,
   errors: FieldErrors,
+  v: ValidationCopy,
   label: string,
 ): string {
   const value = raw(form, key);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    errors[key] = `${label} must be a valid date.`;
+    errors[key] = v("invalidDate", { label });
     return "";
   }
   return value;
@@ -169,26 +188,31 @@ export function requiredDate(
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function validateEmail(form: FormData, errors: FieldErrors): string {
+export function validateEmail(form: FormData, errors: FieldErrors, v: ValidationCopy): string {
   const value = raw(form, "email").toLowerCase();
   if (!value) {
-    errors.email = "Email is required.";
+    errors.email = v("emailRequired");
     return "";
   }
   if (!EMAIL_RE.test(value)) {
-    errors.email = "That doesn't look like a valid email.";
+    errors.email = v("invalidEmail");
   }
   return value;
 }
 
-export function validatePassword(form: FormData, errors: FieldErrors, key = "password"): string {
+export function validatePassword(
+  form: FormData,
+  errors: FieldErrors,
+  v: ValidationCopy,
+  key = "password",
+): string {
   const value = typeof form.get(key) === "string" ? (form.get(key) as string) : "";
   if (!value) {
-    errors[key] = "Password is required.";
+    errors[key] = v("passwordRequired");
     return "";
   }
   if (value.length < 8) {
-    errors[key] = "Use at least 8 characters.";
+    errors[key] = v("passwordTooShort");
   }
   return value;
 }

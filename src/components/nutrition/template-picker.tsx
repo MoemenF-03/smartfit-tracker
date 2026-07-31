@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -45,6 +46,8 @@ export function TemplatePicker({
   today: string;
 }) {
   const router = useRouter();
+  const tpl = useTranslations("templates");
+  const tt = useTranslations("toasts");
   const toast = useToast();
   const [undoing, startUndo] = useTransition();
 
@@ -69,10 +72,10 @@ export function TemplatePicker({
 
     if (outcome.inserted === 0) {
       toast.info(
-        "Nothing to add",
+        tpl("nothingToAdd"),
         outcome.skipped > 0
-          ? `Every item in ${template.name} was already logged.`
-          : `${template.name} added nothing.`,
+          ? tpl("alreadyLogged", { name: template.name })
+          : tpl("addedNothing", { name: template.name }),
       );
       return;
     }
@@ -83,8 +86,8 @@ export function TemplatePicker({
       // No Undo offered: the meals it deleted are gone, and re-posting them from
       // here would be client-held macros written back as truth.
       toast.success(
-        "Day replaced",
-        `${outcome.replaced} removed · ${outcome.inserted} from ${template.name}.`,
+        tpl("dayReplaced"),
+        tpl("replacedFrom", { removed: outcome.replaced, added: outcome.inserted, name: template.name }),
       );
       return;
     }
@@ -94,8 +97,8 @@ export function TemplatePicker({
       mealIds: outcome.insertedIds,
       label:
         outcome.skipped > 0
-          ? `${outcome.inserted} added, ${outcome.skipped} already logged`
-          : `${outcome.inserted} ${outcome.inserted === 1 ? "meal" : "meals"} · ${kcal} kcal`,
+          ? tpl("partialApply", { added: outcome.inserted, skipped: outcome.skipped })
+          : tpl("applySummary", { count: outcome.inserted, kcal }),
     });
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_WINDOW_MS);
   }
@@ -106,9 +109,9 @@ export function TemplatePicker({
       const result = await undoApply(state.mealIds);
       setUndo(null);
       if (!result.ok) {
-        toast.error("Couldn't undo", result.error);
+        toast.error(tt("undoFailed"), tt(result.error));
       } else {
-        toast.success("Undone", "The meals that were just added are gone again.");
+        toast.success(tt("undone"), tpl("undoneBody"));
       }
       router.refresh();
     });
@@ -122,21 +125,20 @@ export function TemplatePicker({
         onClick={() => setPickerOpen(true)}
         icon={<LayoutTemplate className="size-3.5" aria-hidden="true" />}
       >
-        Templates
+        {tpl("title")}
       </Button>
 
       <Modal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title="Use a template"
-        description="A saved meal or a whole day, dropped straight into this date."
+        title={tpl("useATemplate")}
+        description={tpl("useATemplateBody")}
       >
         <div className="space-y-3">
           {templates.length === 0 ? (
             <p className="text-[13px] leading-relaxed text-fg-muted">
-              No templates yet. Save a day you were happy with and reuse it in one tap — or build
-              one from scratch.
-            </p>
+            {tpl("noneYetBody")}
+          </p>
           ) : (
             <ul className="space-y-2">
               {templates.map((template) => {
@@ -151,8 +153,9 @@ export function TemplatePicker({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-medium text-fg">{template.name}</p>
                       <p className="sf-tabular mt-1 font-mono text-[11.5px] text-fg-faint">
-                        {template.kind === "day" ? "Full day" : "Single meal"} · {items.length}{" "}
-                        {items.length === 1 ? "item" : "items"} · {formatNumber(totals.calories)}{" "}
+                        {template.kind === "day" ? tpl("badgeDay") : tpl("badgeSingleMeal")} ·{" "}
+                        {tpl("itemCount", { count: items.length })} ·{" "}
+                        {formatNumber(totals.calories)}{" "}
                         kcal
                       </p>
                     </div>
@@ -178,13 +181,13 @@ export function TemplatePicker({
               className="inline-flex items-center gap-1.5 font-medium text-volt transition-opacity hover:opacity-80"
             >
               <BookmarkPlus className="size-3.5" aria-hidden="true" />
-              Build a new one
+              {tpl("buildNewOne")}
             </Link>
             <Link
               href="/nutrition/templates"
               className="text-fg-muted transition-colors hover:text-fg"
             >
-              Manage templates
+              {tpl("manageTemplates")}
             </Link>
           </div>
         </div>
@@ -211,10 +214,10 @@ export function TemplatePicker({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className="fixed inset-x-4 bottom-[calc(5.5rem+var(--sf-safe-bottom))] z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-line-strong bg-ink-850/95 p-3.5 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:inset-x-auto sm:bottom-6 sm:left-6 sm:mx-0"
+            className="fixed inset-x-4 bottom-[calc(5.5rem+var(--sf-safe-bottom))] z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-line-strong bg-ink-850/95 p-3.5 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:inset-x-auto sm:bottom-6 sm:start-6 sm:mx-0"
           >
             <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-medium leading-snug text-fg">Template applied</p>
+              <p className="text-[13.5px] font-medium leading-snug text-fg">{tpl("applied")}</p>
               <p className="sf-tabular mt-0.5 font-mono text-[11.5px] text-fg-faint">
                 {undo.label}
               </p>
@@ -226,7 +229,7 @@ export function TemplatePicker({
               onClick={() => runUndo(undo)}
               icon={<Undo2 className="size-3.5" aria-hidden="true" />}
             >
-              Undo
+              {tpl("undo")}
             </Button>
             <button
               type="button"
@@ -234,7 +237,7 @@ export function TemplatePicker({
                 clearUndoTimer();
                 setUndo(null);
               }}
-              aria-label="Dismiss"
+              aria-label={tpl("dismiss")}
               className="rounded-md p-0.5 text-fg-faint transition-colors hover:text-fg"
             >
               <X className="size-3.5" aria-hidden="true" />

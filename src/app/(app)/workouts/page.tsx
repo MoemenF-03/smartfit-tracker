@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { ChartLine, ClipboardList, Plus } from "lucide-react";
 
 import { ButtonLink } from "@/components/ui/button";
@@ -8,18 +9,22 @@ import { requireOnboardedProfile } from "@/lib/auth";
 import { getToday } from "@/lib/dates";
 import { getSessions } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Workouts" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("workouts");
+  return { title: t("title") };
+}
 
 export default async function WorkoutsPage() {
   await requireOnboardedProfile();
+  const t = await getTranslations("workouts");
   const [sessions, today] = await Promise.all([getSessions(200), getToday()]);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Training"
-        title="Workouts"
-        description="Every session you've logged, searchable by name or by the movements inside it."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("subtitle")}
         action={
           <>
             <ButtonLink
@@ -27,20 +32,20 @@ export default async function WorkoutsPage() {
               variant="secondary"
               icon={<ClipboardList className="size-4" aria-hidden="true" strokeWidth={1.85} />}
             >
-              Templates
+              {t("templates")}
             </ButtonLink>
             <ButtonLink
               href="/workouts/progress"
               variant="secondary"
               icon={<ChartLine className="size-4" aria-hidden="true" strokeWidth={1.85} />}
             >
-              Progress
+              {t("progress")}
             </ButtonLink>
             <ButtonLink
               href="/workouts/new"
               icon={<Plus className="size-4" aria-hidden="true" strokeWidth={2.5} />}
             >
-              New session
+              {t("newSession")}
             </ButtonLink>
           </>
         }

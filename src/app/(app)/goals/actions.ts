@@ -18,13 +18,13 @@ const GOAL_VALUES: Goal[] = ["bulking", "shredding", "maintenance"];
  * before, which is the only way to judge whether the switch helped.
  */
 export async function changeGoal(goal: Goal): Promise<ActionResult> {
-  if (!GOAL_VALUES.includes(goal)) return { ok: false, error: "That isn't a valid goal." };
+  if (!GOAL_VALUES.includes(goal)) return { ok: false, error: "invalidGoal" };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!user) return { ok: false, error: "sessionExpired" };
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
@@ -33,14 +33,14 @@ export async function changeGoal(goal: Goal): Promise<ActionResult> {
     .maybeSingle();
 
   if (profileError || !profile) {
-    return { ok: false, error: "Could not load your profile." };
+    return { ok: false, error: "loadFailed" };
   }
 
   const typed = profile as Profile;
   if (typed.goal === goal) return { ok: true };
 
   const { error } = await supabase.from("profiles").update({ goal }).eq("id", user.id);
-  if (error) return { ok: false, error: `Could not change your goal: ${error.message}` };
+  if (error) return { ok: false, error: "saveFailed" };
 
   if (isCompleteProfile(typed)) {
     await snapshotPlan(

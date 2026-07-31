@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ArrowLeft, ChartLine } from "lucide-react";
 
@@ -13,9 +14,13 @@ import { requireOnboardedProfile } from "@/lib/auth";
 import { estimateOneRepMax } from "@/lib/fitness";
 import { getSessions } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Strength progress" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("workouts");
+  return { title: t("strengthTitle") };
+}
 
 export default async function ProgressPage() {
+  const t = await getTranslations("workouts");
   await requireOnboardedProfile();
   const sessions = await getSessions(200);
 
@@ -62,21 +67,21 @@ export default async function ProgressPage() {
         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Workouts
+        {t("title")}
       </Link>
 
       <PageHeader
-        eyebrow="Training"
-        title="Strength progress"
-        description="Per-exercise strength curves, normalised across rep ranges so the line means the same thing every session."
+        eyebrow={t("eyebrow")}
+        title={t("strengthTitle")}
+        description={t("strengthSubtitle")}
       />
 
       {series.length === 0 ? (
         <EmptyState
           icon={ChartLine}
-          title="No lifts to plot yet"
-          description="Strength curves need at least one logged session. Record a workout and every movement in it gets its own chart."
-          action={<ButtonLink href="/workouts/new">Start a workout</ButtonLink>}
+          title={t("noLiftsTitle")}
+          description={t("noLiftsBody")}
+          action={<ButtonLink href="/workouts/new">{t("emptyCta")}</ButtonLink>}
         />
       ) : (
         <ExerciseProgress series={series} />

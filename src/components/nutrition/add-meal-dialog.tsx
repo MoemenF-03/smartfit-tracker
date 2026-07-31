@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { CircleAlert, Search, Sparkles, Wand2 } from "lucide-react";
 
 import { estimateFoodAction } from "@/app/(app)/nutrition/ai-actions";
@@ -91,8 +92,8 @@ export function AddMealDialog({
   pending,
   fieldErrors,
   aiEnabled,
-  title = "Log a meal",
-  submitLabel = "Save meal",
+  title,
+  submitLabel,
 }: {
   open: boolean;
   onClose: () => void;
@@ -104,9 +105,13 @@ export function AddMealDialog({
   fieldErrors?: FieldErrors;
   /** False when GEMINI_API_KEY isn't set — the estimator hides itself. */
   aiEnabled: boolean;
-  title?: string;
+  title?: string | undefined;
   submitLabel?: string;
 }) {
+  const t = useTranslations("nutrition");
+  const tc = useTranslations("common");
+  const tm = useTranslations("macros");
+  const tMeals = useTranslations("meals");
   const [draft, setDraft] = useState<MealDraft>({ ...EMPTY, type: defaultType });
   const [query, setQuery] = useState("");
   const [basis, setBasis] = useState<Basis | null>(null);
@@ -175,7 +180,7 @@ export function AddMealDialog({
     Number.isFinite(quantityGrams) &&
     quantityGrams > 0 &&
     quantityGrams !== basis.food.servingGrams
-      ? `${basis.food.name} · scaled from ${basis.food.serving}`
+      ? t("scaledFrom", { food: basis.food.name, serving: basis.food.serving })
       : undefined;
 
   function applyPreset(food: FoodPreset) {
@@ -202,11 +207,11 @@ export function AddMealDialog({
     const grams = Number(draft.quantity);
 
     if (!food) {
-      setEstimateError("Type what you ate in the meal name field first.");
+      setEstimateError(t("nameFoodFirst"));
       return;
     }
     if (!Number.isFinite(grams) || grams <= 0) {
-      setEstimateError("Fill in the quantity above — the estimate is per gram eaten.");
+      setEstimateError(t("quantityFirst"));
       return;
     }
 
@@ -241,19 +246,19 @@ export function AddMealDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={title}
+      title={title ?? t("logAMeal")}
       description={
         date
-          ? `Adding to ${formatDateRelative(date).toLowerCase()}.`
-          : "Pick a food, estimate it, or type the numbers."
+          ? t("addingTo", { day: formatDateRelative(date).toLowerCase() })
+          : t("pickAFood")
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button onClick={() => onSubmit(draft)} loading={pending}>
-            {submitLabel}
+            {submitLabel ?? t("saveMeal")}
           </Button>
         </>
       }
@@ -263,16 +268,16 @@ export function AddMealDialog({
         <div>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-faint"
+              className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-faint"
               aria-hidden="true"
             />
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search the food list — chicken, oats, whey…"
-              aria-label="Search foods"
-              className="h-11 w-full rounded-xl border border-line bg-ink-850 pl-10 pr-3.5 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchFoods")}
+              className="h-11 w-full rounded-xl border border-line bg-ink-850 ps-10 pe-3.5 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
             />
           </div>
 
@@ -297,7 +302,7 @@ export function AddMealDialog({
             ))}
             {matches.length === 0 && (
               <p className="py-1 text-[12.5px] text-fg-faint">
-                Nothing matched — describe it below and estimate instead.
+                {t("noMatch")}
               </p>
             )}
           </div>
@@ -307,14 +312,14 @@ export function AddMealDialog({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
-            label="Meal name"
+            label={t("mealName")}
             value={draft.name}
             onChange={(event) => set("name", event.target.value)}
-            placeholder="Chicken, rice and broccoli"
+            placeholder={t("mealNamePlaceholder")}
             error={fieldErrors?.name}
           />
           <Input
-            label="Quantity"
+            label={t("quantity")}
             type="number"
             inputMode="decimal"
             min={1}
@@ -333,7 +338,7 @@ export function AddMealDialog({
           <div className="rounded-xl border border-line bg-ink-850/60 p-3.5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[12.5px] font-medium text-fg-muted">
-                Don&rsquo;t know the macros?
+                {t("dontKnowMacros")}
               </p>
               <Button
                 type="button"
@@ -344,7 +349,7 @@ export function AddMealDialog({
                 onClick={runEstimate}
                 icon={<Wand2 className="size-3.5" aria-hidden="true" />}
               >
-                Estimate
+                {t("estimate")}
               </Button>
             </div>
 
@@ -357,51 +362,51 @@ export function AddMealDialog({
               <p className="mt-2.5 text-[12px] leading-relaxed text-fg-muted">
                 <span className="text-fg">{banner.label}</span>
                 {banner.confidence < 0.5 && (
-                  <span className="text-warn"> · low confidence, check these numbers</span>
+                  <span className="text-warn"> {`· ${t("lowConfidence")}`}</span>
                 )}
-                {banner.cached && <span className="text-fg-faint"> · from cache</span>}
+                {banner.cached && <span className="text-fg-faint"> {`· ${t("fromCache")}`}</span>}
                 <span className="block text-fg-faint">
-                  An estimate, not a label reading. Edit anything below before saving.
+                  {t("estimateNote")}
                 </span>
               </p>
             ) : (
               <p className="mt-2.5 text-[12px] leading-relaxed text-fg-faint">
-                Name the food and give a quantity above, and the macros get filled in for you.
+                {t("estimateHint")}
               </p>
             )}
           </div>
         )}
 
         <Select
-          label="Meal slot"
+          label={t("mealSlot")}
           value={draft.type}
           onChange={(event) => set("type", event.target.value as MealType)}
           error={fieldErrors?.type}
         >
           {MEAL_TYPES.map((meal) => (
             <option key={meal.value} value={meal.value}>
-              {meal.label}
+              {tMeals(meal.value)}
             </option>
           ))}
         </Select>
 
         <div className="grid grid-cols-3 gap-3">
           <MacroInput
-            label="Protein"
+            label={tm("protein")}
             color={CHART_COLORS.protein}
             value={draft.protein}
             onChange={(value) => setMacro("protein", value)}
             error={fieldErrors?.protein_g}
           />
           <MacroInput
-            label="Carbs"
+            label={tm("carbs")}
             color={CHART_COLORS.carbs}
             value={draft.carbs}
             onChange={(value) => setMacro("carbs", value)}
             error={fieldErrors?.carbs_g}
           />
           <MacroInput
-            label="Fats"
+            label={tm("fats")}
             color={CHART_COLORS.fats}
             value={draft.fats}
             onChange={(value) => setMacro("fats", value)}
@@ -410,7 +415,7 @@ export function AddMealDialog({
         </div>
 
         <Input
-          label="Calories"
+          label={tm("calories")}
           type="number"
           inputMode="numeric"
           value={draft.calories}
@@ -420,8 +425,8 @@ export function AddMealDialog({
           error={fieldErrors?.calories}
           hint={
             derivedCalories > 0
-              ? `Leave blank to use ${derivedCalories} kcal, calculated from the macros above.`
-              : "Leave blank and we'll calculate it from the macros."
+              ? t("caloriesHintDerived", { kcal: derivedCalories })
+              : t("caloriesHint")
           }
         />
       </div>
@@ -442,6 +447,7 @@ function MacroInput({
   onChange: (value: string) => void;
   error?: string;
 }) {
+  const tn = useTranslations("nutrition");
   return (
     <div className="space-y-2">
       <label className="flex items-center gap-1.5 text-[12.5px] font-medium text-fg-muted">
@@ -460,13 +466,13 @@ function MacroInput({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder="0"
-          aria-label={`${label} in grams`}
+          aria-label={tn("gramsAria", { label })}
           className={cn(
-            "sf-tabular h-11 w-full rounded-xl border bg-ink-850 pl-3.5 pr-7 text-[15px] text-fg placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-volt/20",
+            "sf-tabular h-11 w-full rounded-xl border bg-ink-850 ps-3.5 pe-7 text-[15px] text-fg placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-volt/20",
             error ? "border-critical/60" : "border-line hover:border-line-strong focus:border-volt/60",
           )}
         />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-fg-faint">
+        <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-fg-faint">
           g
         </span>
       </div>

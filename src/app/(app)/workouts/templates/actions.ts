@@ -1,6 +1,7 @@
 "use server";
 
 import { requireOnboardedProfile } from "@/lib/auth";
+import { getTranslations } from "next-intl/server";
 import { normalizeExerciseKey } from "@/lib/exercise-key";
 import {
   getLastPerformanceByExercise,
@@ -44,7 +45,7 @@ const MAX_EXERCISES = 30;
 
 /** Unique violation on workout_templates_user_name_key. */
 const DUPLICATE_KEY = "23505";
-const DUPLICATE_NAME_MESSAGE = "You already have a template with that name.";
+
 
 export interface WorkoutTemplateExerciseDraft {
   name: string;
@@ -118,7 +119,10 @@ interface ValidatedTemplate {
  * not worth a form error — but anything the user typed as text is reported, so
  * a blank name never silently becomes "Untitled".
  */
-function validateTemplate(payload: WorkoutTemplatePayload): {
+function validateTemplate(
+  payload: WorkoutTemplatePayload,
+  tpl: (key: string, values?: Record<string, number>) => string,
+): {
   values: ValidatedTemplate;
   errors: FieldErrors;
 } {
@@ -126,9 +130,9 @@ function validateTemplate(payload: WorkoutTemplatePayload): {
 
   const name = payload.name.trim();
   if (!name) {
-    errors.name = "Give the template a name.";
+    errors.name = tpl("nameRequired");
   } else if (name.length > MAX_NAME) {
-    errors.name = `Template name must be ${MAX_NAME} characters or fewer.`;
+    errors.name = tpl("nameTooLong", { max: MAX_NAME });
   }
 
   const notesRaw = payload.notes?.trim() ?? "";
@@ -148,9 +152,9 @@ function validateTemplate(payload: WorkoutTemplatePayload): {
   }
 
   if (exercises.length === 0) {
-    errors.exercises = "Add at least one exercise.";
+    errors.exercises = tpl("addAnExercise");
   } else if (exercises.length > MAX_EXERCISES) {
-    errors.exercises = `A template can hold up to ${MAX_EXERCISES} exercises.`;
+    errors.exercises = tpl("tooManyExercises", { max: MAX_EXERCISES });
   }
 
   return { values: { name, notes, exercises }, errors };
@@ -227,11 +231,12 @@ async function replaceExercises(
 export async function saveWorkoutTemplate(
   payload: WorkoutTemplatePayload,
 ): Promise<ActionResult<string>> {
+  const tpl = await getTranslations("templates");
   const { user } = await requireOnboardedProfile();
 
-  const { values, errors } = validateTemplate(payload);
+  const { values, errors } = validateTemplate(payload, tpl);
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
+    return { ok: false, error: "checkFields", fieldErrors: errors };
   }
 
   const supabase = await createClient();
@@ -249,9 +254,9 @@ export async function saveWorkoutTemplate(
       .maybeSingle();
 
     if (readError) {
-      return { ok: false, error: `Could not load that template: ${readError.message}` };
+      return { ok: false, error: "loadFailed" };
     }
-    if (!existing) return { ok: false, error: "That template no longer exists." };
+    if (!existing) return { ok: false, error: "notFound" };
 
     const { error: updateError } = await supabase
       .from("workout_templates")
@@ -265,11 +270,11 @@ export async function saveWorkoutTemplate(
       if (isDuplicateName(updateError)) {
         return {
           ok: false,
-          error: "Check the highlighted fields.",
-          fieldErrors: { name: DUPLICATE_NAME_MESSAGE },
+          error: "checkFields",
+          fieldErrors: { name: tpl("duplicateName") },
         };
       }
-      return { ok: false, error: `Could not save the template: ${updateError.message}` };
+      return { ok: false, error: "saveFailed" };
     }
 
     templateId = payload.id;
@@ -284,13 +289,13 @@ export async function saveWorkoutTemplate(
       if (isDuplicateName(insertError)) {
         return {
           ok: false,
-          error: "Check the highlighted fields.",
-          fieldErrors: { name: DUPLICATE_NAME_MESSAGE },
+          error: "checkFields",
+          fieldErrors: { name: tpl("duplicateName") },
         };
       }
       return {
         ok: false,
-        error: `Could not save the template: ${insertError?.message ?? "unknown error"}`,
+        error: "saveFailed",
       };
     }
 
@@ -305,7 +310,7 @@ export async function saveWorkoutTemplate(
     // template still has its previous exercises, which is why they are deleted
     // last rather than first.
     if (created) await supabase.from("workout_templates").delete().eq("id", templateId);
-    return { ok: false, error: `Could not save the exercises: ${childError}` };
+    return { ok: false, error: "saveFailed" };
   }
 
   revalidateWorkoutTemplates();
@@ -321,7 +326,7 @@ export async function deleteWorkoutTemplate(id: string): Promise<ActionResult> {
   // confirmation copy promises.
   const { error } = await supabase.from("workout_templates").delete().eq("id", id);
 
-  if (error) return { ok: false, error: `Could not delete the template: ${error.message}` };
+  if (error) return { ok: false, error: "deleteFailed" };
 
   revalidateWorkoutTemplates();
   return { ok: true };
@@ -346,12 +351,13 @@ function copyNameFor(base: string, taken: Set<string>): string {
 }
 
 export async function duplicateWorkoutTemplate(id: string): Promise<ActionResult<string>> {
+  const tpl = await getTranslations("templates");
   const { user } = await requireOnboardedProfile();
 
   // Re-read server-side rather than accepting the rendered card: the client's
   // copy may be stale, and the read is RLS-scoped so it also authorises the id.
   const source = await getWorkoutTemplateById(id);
-  if (!source) return { ok: false, error: "That template no longer exists." };
+  if (!source) return { ok: false, error: "notFound" };
 
   const supabase = await createClient();
   const { data: names } = await supabase.from("workout_templates").select("name");
@@ -376,11 +382,11 @@ export async function duplicateWorkoutTemplate(id: string): Promise<ActionResult
 
   if (insertError || !inserted) {
     if (isDuplicateName(insertError)) {
-      return { ok: false, error: DUPLICATE_NAME_MESSAGE };
+      return { ok: false, error: tpl("duplicateName") };
     }
     return {
       ok: false,
-      error: `Could not duplicate the template: ${insertError?.message ?? "unknown error"}`,
+      error: "saveFailed",
     };
   }
 
@@ -401,7 +407,7 @@ export async function duplicateWorkoutTemplate(id: string): Promise<ActionResult
 
   if (childError) {
     await supabase.from("workout_templates").delete().eq("id", templateId);
-    return { ok: false, error: `Could not duplicate the exercises: ${childError}` };
+    return { ok: false, error: "saveFailed" };
   }
 
   revalidateWorkoutTemplates();
@@ -467,21 +473,22 @@ export async function createTemplateFromSession(
   sessionId: string,
   name: string,
 ): Promise<ActionResult<string>> {
+  const tpl = await getTranslations("templates");
   await requireOnboardedProfile();
 
   const templateName = name.trim();
   if (!templateName) {
     return {
       ok: false,
-      error: "Check the highlighted fields.",
-      fieldErrors: { name: "Give the template a name." },
+      error: "checkFields",
+      fieldErrors: { name: tpl("nameRequired") },
     };
   }
   if (templateName.length > MAX_NAME) {
     return {
       ok: false,
-      error: "Check the highlighted fields.",
-      fieldErrors: { name: `Template name must be ${MAX_NAME} characters or fewer.` },
+      error: "checkFields",
+      fieldErrors: { name: tpl("nameTooLong", { max: MAX_NAME }) },
     };
   }
 
@@ -489,7 +496,7 @@ export async function createTemplateFromSession(
     getSessionById(sessionId),
     getRestTargets(),
   ]);
-  if (!session) return { ok: false, error: "That workout no longer exists." };
+  if (!session) return { ok: false, error: "notFound" };
 
   const exercises: WorkoutTemplateExerciseDraft[] = [];
   for (const exercise of session.workout_exercises ?? []) {
@@ -518,7 +525,7 @@ export async function createTemplateFromSession(
   }
 
   if (exercises.length === 0) {
-    return { ok: false, error: "That workout has no sets to build a template from." };
+    return { ok: false, error: "noSets" };
   }
 
   return saveWorkoutTemplate({
@@ -541,7 +548,7 @@ export async function getTemplatePrefill(
   await requireOnboardedProfile();
 
   const template = await getWorkoutTemplateById(templateId);
-  if (!template) return { ok: false, error: "That template no longer exists." };
+  if (!template) return { ok: false, error: "notFound" };
 
   const history = await getLastPerformanceByExercise(
     (template.workout_template_exercises ?? []).map((exercise) => exercise.name),

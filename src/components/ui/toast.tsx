@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 
@@ -47,6 +48,7 @@ let nextId = 0;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const t = useTranslations("common");
 
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((t) => t.id !== id));
@@ -76,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+var(--sf-safe-bottom))] z-[70] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:left-auto sm:right-6 sm:items-end sm:px-0"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+var(--sf-safe-bottom))] z-[70] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:start-auto sm:end-6 sm:items-end sm:px-0"
       >
         <AnimatePresence initial={false}>
           {toasts.map((toast) => {
@@ -103,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => dismiss(toast.id)}
-                  aria-label="Dismiss notification"
+                  aria-label={t("dismissNotification")}
                   className="rounded-md p-0.5 text-fg-faint transition-colors hover:text-fg"
                 >
                   <X className="size-3.5" aria-hidden="true" />

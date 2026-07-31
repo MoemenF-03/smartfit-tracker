@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Trophy } from "lucide-react";
 
 import {
@@ -24,7 +25,10 @@ import {
 import { parseReviewContent } from "@/lib/types";
 import { sumBy } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Analytics" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("analytics");
+  return { title: t("title") };
+}
 
 const ALLOWED_RANGES = new Set(["30", "90", "180"]);
 
@@ -37,6 +41,7 @@ export default async function AnalyticsPage({
   const params = await searchParams;
   const range = params.range && ALLOWED_RANGES.has(params.range) ? params.range : "30";
   const days = Number(range);
+  const [t, locale] = await Promise.all([getTranslations("analytics"), getLocale()]);
 
   const today = await getToday();
   const window = dateRange(today, days);
@@ -133,9 +138,9 @@ export default async function AnalyticsPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Analytics"
-        title="The evidence"
-        description="Four views of the same question: is the plan working? Hover any chart for the exact figures."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("subtitle")}
         action={<RangeSelector value={range} />}
       />
 
@@ -165,16 +170,16 @@ export default async function AnalyticsPage({
         <div className="flex items-center gap-3 px-5 py-4 sm:px-6">
           <Trophy className="size-4 text-volt" aria-hidden="true" strokeWidth={1.85} />
           <div>
-            <p className="sf-eyebrow">Personal records</p>
+            <p className="sf-eyebrow">{t("records")}</p>
             <h2 className="mt-1 font-display text-[17px] font-semibold tracking-tight text-fg">
-              Strongest lifts in this window
+              {t("recordsTitle")}
             </h2>
           </div>
         </div>
 
         {topLifts.length === 0 ? (
           <p className="border-t border-line px-5 py-10 text-center text-[13px] text-fg-muted sm:px-6">
-            No sets logged in the last {days} days. Records appear as soon as you train.
+            {t("noRecords", { days })}
           </p>
         ) : (
           <div className="overflow-x-auto border-t border-line">
@@ -182,16 +187,16 @@ export default async function AnalyticsPage({
               <thead>
                 <tr className="border-b border-line">
                   <th scope="col" className="sf-eyebrow px-5 py-2.5 text-left sm:px-6">
-                    Exercise
+                    {t("exercise")}
                   </th>
                   <th scope="col" className="sf-eyebrow px-4 py-2.5 text-right">
-                    Best set
+                    {t("bestSet")}
                   </th>
                   <th scope="col" className="sf-eyebrow px-4 py-2.5 text-right">
-                    e1RM
+                    {t("e1rm")}
                   </th>
                   <th scope="col" className="sf-eyebrow px-5 py-2.5 text-right sm:px-6">
-                    When
+                    {t("when")}
                   </th>
                 </tr>
               </thead>
@@ -199,7 +204,7 @@ export default async function AnalyticsPage({
                 {topLifts.map((record) => (
                   <tr key={record.name}>
                     <td className="px-5 py-3 text-[13.5px] font-medium text-fg sm:px-6">
-                      {record.name}
+                      <bdi>{record.name}</bdi>
                     </td>
                     <td className="sf-tabular px-4 py-3 text-right text-[13.5px] text-fg-muted">
                       {formatNumber(record.weight)} kg × {record.reps}
@@ -208,7 +213,7 @@ export default async function AnalyticsPage({
                       {record.estimatedMax} kg
                     </td>
                     <td className="sf-tabular px-5 py-3 text-right text-[12.5px] text-fg-faint sm:px-6">
-                      {formatDateShort(record.date)}
+                      {formatDateShort(record.date, locale)}
                     </td>
                   </tr>
                 ))}

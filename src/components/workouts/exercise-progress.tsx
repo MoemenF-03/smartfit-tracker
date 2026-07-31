@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { TrendingUp } from "lucide-react";
 
 import { LineChart } from "@/components/charts/line-chart";
@@ -23,6 +24,8 @@ export interface ExerciseSeries {
  */
 export function ExerciseProgress({ series }: { series: ExerciseSeries[] }) {
   const [selected, setSelected] = useState(series[0]?.name ?? "");
+  const t = useTranslations("workouts");
+  const locale = useLocale();
   const active = series.find((item) => item.name === selected) ?? series[0];
 
   if (!active) return null;
@@ -63,36 +66,36 @@ export function ExerciseProgress({ series }: { series: ExerciseSeries[] }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
-          label="Best e1RM"
+          label={t("bestE1rm")}
           value={formatNumber(best.estimatedMax)}
           unit="kg"
-          footer={formatDateShort(best.date)}
+          footer={formatDateShort(best.date, locale)}
           icon={TrendingUp}
         />
         <Stat
-          label="Heaviest set"
+          label={t("heaviestSet")}
           value={formatNumber(heaviest.topWeight)}
           unit="kg"
-          footer={formatDateShort(heaviest.date)}
+          footer={formatDateShort(heaviest.date, locale)}
         />
         <Stat
-          label="Sessions"
+          label={t("sessionsCount")}
           value={String(active.sessions)}
-          footer={`Since ${formatDateShort(first.date)}`}
+          footer={t("since", { date: formatDateShort(first.date, locale) })}
         />
         <Stat
-          label="Change"
+          label={t("change")}
           value={`${change >= 0 ? "+" : ""}${Math.round(change * 10) / 10}`}
           unit="kg"
           delta={{
-            value: change >= 0 ? "Trending up" : "Trending down",
+            value: change >= 0 ? t("trendingUp") : t("trendingDown"),
             tone: change > 0 ? "up" : change < 0 ? "down" : "flat",
           }}
         />
       </div>
 
       <section className="sf-card p-5 sm:p-6">
-        <p className="sf-eyebrow">Estimated 1 rep max</p>
+        <p className="sf-eyebrow">{t("estimatedMax")}</p>
         <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
           {active.name}
         </h2>
@@ -100,23 +103,22 @@ export function ExerciseProgress({ series }: { series: ExerciseSeries[] }) {
         <div className="mt-5">
           {active.points.length < 2 ? (
             <p className="rounded-xl border border-dashed border-line-strong px-4 py-10 text-center text-[13px] text-fg-muted">
-              One session logged so far. Train {active.name.toLowerCase()} again and the curve
-              appears here.
+              {t("onlyOneSession", { exercise: active.name })}
             </p>
           ) : (
             <LineChart
               data={active.points.map((point) => ({ x: point.date, y: point.estimatedMax }))}
               height={230}
               formatValue={(value) => `${Math.round(value)}`}
-              formatX={formatDayTick}
-              seriesLabel="Estimated 1RM"
-              reference={{ value: first.estimatedMax, label: "First session" }}
+              formatX={(iso) => formatDayTick(iso, locale)}
+              seriesLabel={t("estimatedMax")}
+              reference={{ value: first.estimatedMax, label: t("firstSession") }}
             />
           )}
         </div>
 
         <p className="mt-4 border-t border-line pt-4 text-[12.5px] leading-relaxed text-fg-faint">
-          Epley formula: weight × (1 + reps ÷ 30). The best set of each session is plotted.
+          {t("epleyNote")}
         </p>
       </section>
     </div>

@@ -1,4 +1,5 @@
 import "server-only";
+import { getTranslations } from "next-intl/server";
 
 /**
  * Minimal Gemini client.
@@ -74,8 +75,9 @@ export async function generateJson<T>({
   maxOutputTokens = 3000,
   timeoutMs = 25_000,
 }: GenerateOptions): Promise<AiResult<T>> {
+  const tAi = await getTranslations("ai");
   if (!isAiConfigured) {
-    return { ok: false, error: "AI is not configured.", retryable: false };
+    return { ok: false, error: tAi("notConfigured"), retryable: false };
   }
 
   // Don't leave a request hanging: the user is staring at a spinner.
@@ -109,7 +111,7 @@ export async function generateJson<T>({
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      return { ok: false, ...describeHttpError(response.status, body) };
+      return { ok: false, ...describeHttpError(response.status, body, tAi) };
     }
 
     const payload = (await response.json()) as {
@@ -121,7 +123,7 @@ export async function generateJson<T>({
     if (payload.promptFeedback?.blockReason) {
       return {
         ok: false,
-        error: "That request was blocked by the model's safety filter.",
+        error: tAi("safetyBlocked"),
         retryable: false,
       };
     }
@@ -144,7 +146,7 @@ export async function generateJson<T>({
 
     const text = candidate?.content?.parts?.[0]?.text;
     if (!text) {
-      return { ok: false, error: "The model returned an empty response.", retryable: true };
+      return { ok: false, error: tAi("emptyResponse"), retryable: true };
     }
 
     try {
@@ -152,28 +154,32 @@ export async function generateJson<T>({
     } catch {
       // responseSchema makes this very unlikely, but a truncated response
       // (hit maxOutputTokens mid-object) still lands here.
-      return { ok: false, error: "The model returned malformed JSON.", retryable: true };
+      return { ok: false, error: tAi("malformedJson"), retryable: true };
     }
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      return { ok: false, error: "The AI request timed out.", retryable: true };
+      return { ok: false, error: tAi("timedOut"), retryable: true };
     }
-    return { ok: false, error: "Could not reach the AI service.", retryable: true };
+    return { ok: false, error: tAi("unreachable"), retryable: true };
   } finally {
     clearTimeout(timer);
   }
 }
 
-function describeHttpError(status: number, body: string): { error: string; retryable: boolean } {
+function describeHttpError(
+  status: number,
+  body: string,
+  tAi: (key: string) => string,
+): { error: string; retryable: boolean } {
   switch (status) {
     case 400:
       return {
-        error: "The AI request was rejected. Check GEMINI_MODEL is a valid model name.",
+        error: tAi("badModel"),
         retryable: false,
       };
     case 401:
     case 403:
-      return { error: "The Gemini API key was rejected.", retryable: false };
+      return { error: tAi("badKey"), retryable: false };
     case 404:
       return {
         error: `Model "${MODEL}" not found. Set GEMINI_MODEL to a model your key can access.`,
@@ -183,11 +189,11 @@ function describeHttpError(status: number, body: string): { error: string; retry
       // The single most likely failure on a free tier — say so plainly rather
       // than showing a generic error the user can't act on.
       return {
-        error: "Free-tier AI limit reached. Try again later, or enter the values by hand.",
+        error: tAi("quotaReached"),
         retryable: true,
       };
     default:
-      if (status >= 500) return { error: "The AI service is unavailable.", retryable: true };
+      if (status >= 500) return { error: tAi("unavailable"), retryable: true };
       return {
         error: `AI request failed (${status}).${body ? ` ${body.slice(0, 120)}` : ""}`,
         retryable: false,

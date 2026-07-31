@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 
 import { getToday } from "@/lib/dates";
 import type { ActivityLevel, Gender } from "@/lib/fitness";
@@ -45,29 +46,31 @@ export async function updateProfile(
 ): Promise<ProfileFormState> {
   const errors: FieldErrors = {};
   const nonce = (prev.nonce ?? 0) + 1;
+  const [v, f] = await Promise.all([getTranslations("validation"), getTranslations("fields")]);
 
-  const fullName = requiredText(formData, "full_name", errors, "Name", 80);
-  const age = requiredNumber(formData, "age", errors, "Age", 13, 100, " years");
-  const gender = requiredEnum(formData, "gender", errors, "Biological sex", GENDERS);
-  const heightCm = requiredNumber(formData, "height_cm", errors, "Height", 100, 250, " cm");
-  const weightKg = requiredNumber(formData, "weight_kg", errors, "Weight", 30, 300, " kg");
+  const fullName = requiredText(formData, "full_name", errors, v, f("name"), 80);
+  const age = requiredNumber(formData, "age", errors, v, f("age"), 13, 100, f("years"));
+  const gender = requiredEnum(formData, "gender", errors, v, f("gender"), GENDERS);
+  const heightCm = requiredNumber(formData, "height_cm", errors, v, f("height"), 100, 250, f("cm"));
+  const weightKg = requiredNumber(formData, "weight_kg", errors, v, f("weight"), 30, 300, f("kg"));
   const activityLevel = requiredEnum(
     formData,
     "activity_level",
     errors,
-    "Activity level",
+    v,
+    f("activityLevel"),
     LEVELS,
   );
 
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors, nonce };
+    return { ok: false, error: "checkFields", fieldErrors: errors, nonce };
   }
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Your session expired. Sign in again.", nonce };
+  if (!user) return { ok: false, error: "sessionExpired", nonce };
 
   const { data: existing } = await supabase
     .from("profiles")
@@ -88,7 +91,7 @@ export async function updateProfile(
     })
     .eq("id", user.id);
 
-  if (error) return { ok: false, error: `Could not save: ${error.message}`, nonce };
+  if (error) return { ok: false, error: "saveFailed", nonce };
 
   if (!previous || Number(previous.weight_kg) !== weightKg) {
     const today = await getToday();
@@ -112,19 +115,20 @@ export async function updateProfile(
 /** Adds or replaces a weigh-in for a given day. */
 export async function addWeightLog(formData: FormData): Promise<ActionResult> {
   const errors: FieldErrors = {};
-  const weightKg = requiredNumber(formData, "weight_kg", errors, "Weight", 30, 300, " kg");
-  const loggedOn = requiredDate(formData, "logged_on", errors, "Date");
+  const [v, f] = await Promise.all([getTranslations("validation"), getTranslations("fields")]);
+  const weightKg = requiredNumber(formData, "weight_kg", errors, v, f("weight"), 30, 300, f("kg"));
+  const loggedOn = requiredDate(formData, "logged_on", errors, v, f("date"));
   const note = optionalText(formData, "note", 140);
 
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
+    return { ok: false, error: "checkFields", fieldErrors: errors };
   }
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!user) return { ok: false, error: "sessionExpired" };
 
   const { error } = await supabase
     .from("weight_logs")
@@ -133,7 +137,7 @@ export async function addWeightLog(formData: FormData): Promise<ActionResult> {
       { onConflict: "user_id,logged_on" },
     );
 
-  if (error) return { ok: false, error: `Could not log that weight: ${error.message}` };
+  if (error) return { ok: false, error: "saveFailed" };
 
   // Today's weigh-in is the number every calculation should now use.
   const today = await getToday();
@@ -169,7 +173,7 @@ export async function deleteWeightLog(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("weight_logs").delete().eq("id", id);
 
-  if (error) return { ok: false, error: `Could not delete that entry: ${error.message}` };
+  if (error) return { ok: false, error: "deleteFailed" };
 
   revalidateEverything();
   return { ok: true };

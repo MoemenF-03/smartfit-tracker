@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 
 import { CHART_COLORS } from "@/components/charts/chart-core";
 import { clamp } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function Meter({
   const ratio = target > 0 ? value / target : 0;
   const pct = clamp(ratio, 0, 1) * 100;
   const remaining = Math.round(target - value);
+  const tm = useTranslations("macros");
 
   return (
     <div className="space-y-2">
@@ -70,7 +72,9 @@ export function Meter({
       </div>
 
       <p className="text-[11.5px] text-fg-faint">
-        {remaining > 0 ? `${remaining}${unit} left` : `${Math.abs(remaining)}${unit} over`}
+        {remaining > 0
+          ? tm("gramsLeft", { amount: `${remaining}${unit}` })
+          : tm("gramsOver", { amount: `${Math.abs(remaining)}${unit}` })}
       </p>
     </div>
   );

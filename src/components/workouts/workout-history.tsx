@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Dumbbell, Search } from "lucide-react";
 
 import { ButtonLink } from "@/components/ui/button";
@@ -12,9 +13,9 @@ import type { SessionWithDetail } from "@/lib/types";
 type Range = "all" | "week" | "month";
 
 const RANGES = [
-  { value: "all" as const, label: "All" },
-  { value: "month" as const, label: "30 days" },
-  { value: "week" as const, label: "7 days" },
+  { value: "all" as const, labelKey: "all" },
+  { value: "month" as const, labelKey: "days30" },
+  { value: "week" as const, labelKey: "days7" },
 ];
 
 /**
@@ -30,6 +31,7 @@ export function WorkoutHistory({
   today: string;
 }) {
   const [query, setQuery] = useState("");
+  const t = useTranslations("workouts");
   const [range, setRange] = useState<Range>("all");
 
   const cutoff = useMemo(() => {
@@ -56,9 +58,9 @@ export function WorkoutHistory({
     return (
       <EmptyState
         icon={Dumbbell}
-        title="No sessions logged yet"
-        description="Your training history lives here — every set, every rep, with volume and strength curves calculated for you. It starts with one workout."
-        action={<ButtonLink href="/workouts/new">Start your first workout</ButtonLink>}
+        title={t("emptyTitle")}
+        description={t("emptyBody")}
+        action={<ButtonLink href="/workouts/new">{t("emptyCta")}</ButtonLink>}
       />
     );
   }
@@ -68,34 +70,34 @@ export function WorkoutHistory({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-faint"
+            className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-faint"
             aria-hidden="true"
           />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search sessions or exercises"
-            aria-label="Search workouts"
-            className="h-11 w-full rounded-xl border border-line bg-ink-900 pl-10 pr-3.5 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
+            placeholder={t("search")}
+            aria-label={t("searchAria")}
+            className="h-11 w-full rounded-xl border border-line bg-ink-900 ps-10 pe-3.5 text-[14px] text-fg placeholder:text-fg-faint hover:border-line-strong focus:border-volt/60 focus:outline-none focus:ring-2 focus:ring-volt/20"
           />
         </div>
 
         <Segmented
-          options={RANGES}
+          options={RANGES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
           value={range}
           onChange={setRange}
-          ariaLabel="Filter by date range"
+          ariaLabel={t("filterAria")}
         />
       </div>
 
       {filtered.length === 0 ? (
         <div className="sf-card px-6 py-12 text-center">
-          <p className="text-[14px] font-medium text-fg">Nothing matches that</p>
+          <p className="text-[14px] font-medium text-fg">{t("noMatch")}</p>
           <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-fg-muted">
             {query
-              ? `No session in this range mentions "${query}".`
-              : "No sessions in this date range."}
+              ? t("noMatchQuery", { query })
+              : t("noMatchRange")}
           </p>
           <button
             type="button"
@@ -105,13 +107,13 @@ export function WorkoutHistory({
             }}
             className="mt-4 text-[13px] font-medium text-volt underline-offset-4 hover:underline"
           >
-            Clear filters
+            {t("clearFilters")}
           </button>
         </div>
       ) : (
         <>
           <p className="sf-tabular font-mono text-[11px] uppercase tracking-wider text-fg-faint">
-            {filtered.length} {filtered.length === 1 ? "session" : "sessions"}
+            {t("sessionCount", { count: filtered.length })}
           </p>
           <div className="space-y-2">
             {filtered.map((session) => (

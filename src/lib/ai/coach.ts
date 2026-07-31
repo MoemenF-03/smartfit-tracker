@@ -1,4 +1,5 @@
 import "server-only";
+import { getTranslations } from "next-intl/server";
 
 import { generateJson, type ResponseSchema } from "@/lib/ai/gemini";
 import type { Goal } from "@/lib/fitness";
@@ -87,11 +88,12 @@ export async function suggestMeals(input: {
   goal: Goal;
   mealType: string;
 }): Promise<CoachResult<MealSuggestion[]>> {
+  const tAi = await getTranslations("ai");
   // A budget that's already blown has no meal that fits it.
   if (input.remainingCalories < 50) {
     return {
       ok: false,
-      error: "You've already hit today's calorie target — nothing left to plan around.",
+      error: tAi("targetHit"),
     };
   }
 
@@ -137,7 +139,7 @@ export async function suggestMeals(input: {
     .filter((s) => s.calories > 0);
 
   if (suggestions.length === 0) {
-    return { ok: false, error: "No usable suggestions came back. Try again." };
+    return { ok: false, error: tAi("noSuggestions") };
   }
 
   return { ok: true, data: suggestions };
@@ -186,6 +188,7 @@ export async function suggestTraining(input: {
   /** Best recent working weight per exercise, for progression hints. */
   topLifts: { name: string; weightKg: number; reps: number }[];
 }): Promise<CoachResult<TrainingSuggestion>> {
+  const tAi = await getTranslations("ai");
   const history =
     input.recentSessions.length > 0
       ? input.recentSessions
@@ -244,7 +247,7 @@ export async function suggestTraining(input: {
     .filter((e) => e.name.length > 1);
 
   if (exercises.length === 0) {
-    return { ok: false, error: "No usable session came back. Try again." };
+    return { ok: false, error: tAi("noSession") };
   }
 
   return {

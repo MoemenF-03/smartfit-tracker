@@ -13,7 +13,9 @@ import { isAiConfigured } from "@/lib/ai/gemini";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { dateRange, getLocalHour, getToday, weekRange } from "@/lib/dates";
 import { buildPlan } from "@/lib/fitness";
-import { firstName, formatDateLong, greetingFor } from "@/lib/format";
+import { getLocale, getTranslations } from "next-intl/server";
+
+import { firstName, formatDateLong, greetingKeyFor } from "@/lib/format";
 import { totalsFor } from "@/lib/aggregate";
 import {
   getLatestAiReview,
@@ -30,13 +32,17 @@ import {
 } from "@/lib/review-metrics";
 import { parseReviewContent } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("dashboard");
+  return { title: t("title") };
+}
 
 export default async function DashboardPage() {
   const { profile } = await requireOnboardedProfile();
   const today = await getToday();
   const hour = await getLocalHour();
   const week = weekRange(today);
+  const [locale, t] = await Promise.all([getLocale(), getTranslations("dashboard")]);
   const reviewSpan = dateRange(today, REVIEW_WINDOW_DAYS);
 
   const plan = buildPlan(
@@ -83,10 +89,16 @@ export default async function DashboardPage() {
         <div className="space-y-2">
           <p className="sf-eyebrow flex items-center gap-2">
             <CalendarDays className="size-3.5" aria-hidden="true" />
-            {formatDateLong(today)}
+            {formatDateLong(today, locale)}
           </p>
           <h1 className="font-display text-[28px] font-semibold leading-none tracking-[-0.035em] text-fg sm:text-[34px]">
-            {greetingFor(hour)}, {firstName(profile.full_name)}.
+            {/*
+              * <bdi> isolates the name's own direction: a Latin name inside an
+              * Arabic sentence otherwise drags neighbouring punctuation to the
+              * wrong side. The trailing full stop is gone for the same reason —
+              * it is decoration in English and an artefact in Arabic.
+              */}
+            {t(greetingKeyFor(hour))}, <bdi>{firstName(profile.full_name)}</bdi>
           </h1>
         </div>
 
@@ -95,14 +107,14 @@ export default async function DashboardPage() {
             href="/workouts/new"
             icon={<Plus className="size-4" aria-hidden="true" strokeWidth={2.5} />}
           >
-            Start workout
+            {t("startWorkout")}
           </ButtonLink>
           <ButtonLink
             href="/nutrition"
             variant="secondary"
             icon={<UtensilsCrossed className="size-4" aria-hidden="true" strokeWidth={1.85} />}
           >
-            Log meal
+            {t("logMeal")}
           </ButtonLink>
         </div>
       </header>
@@ -148,14 +160,14 @@ export default async function DashboardPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[17px] font-semibold tracking-tight text-fg">
-            Recent sessions
+            {t("recentSessions")}
           </h2>
           {recentSessions.length > 0 && (
             <Link
               href="/workouts"
               className="text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
             >
-              View all
+              {t("viewAll")}
             </Link>
           )}
         </div>
@@ -163,13 +175,12 @@ export default async function DashboardPage() {
         {recentSessions.length === 0 ? (
           <div className="sf-card flex flex-col items-center px-6 py-10 text-center">
             <Dumbbell className="size-5 text-fg-faint" aria-hidden="true" strokeWidth={1.75} />
-            <p className="mt-3 text-[13.5px] font-medium text-fg">Your log starts empty</p>
+            <p className="mt-3 text-[13.5px] font-medium text-fg">{t("logStartsEmpty")}</p>
             <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-fg-muted">
-              Record one session and the dashboard fills with volume, weekly load and per-lift
-              strength curves.
+              {t("logStartsEmptyBody")}
             </p>
             <ButtonLink href="/workouts/new" size="sm" className="mt-5">
-              Start your first workout
+              {t("startFirstWorkout")}
             </ButtonLink>
           </div>
         ) : (

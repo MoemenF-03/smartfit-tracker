@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 
 import { changeGoal } from "@/app/(app)/goals/actions";
@@ -43,9 +44,12 @@ export function GoalSelector({
   };
 }) {
   const router = useRouter();
+  const tt = useTranslations("toasts");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<Goal>(current);
+  const tg = useTranslations("goals");
+  const t = useTranslations("goalsPage");
 
   const dirty = selected !== current;
 
@@ -53,26 +57,25 @@ export function GoalSelector({
     startTransition(async () => {
       const result = await changeGoal(selected);
       if (!result.ok) {
-        toast.error("Couldn't change your goal", result.error);
+        toast.error(tt("goalFailed"), tt(result.error));
         return;
       }
-      const label = GOALS.find((goal) => goal.value === selected)?.label ?? selected;
-      toast.success("Goal updated", `Targets recalculated for ${label.toLowerCase()}.`);
+      toast.success(t("goalUpdated"), t("goalUpdatedBody", { goal: tg(selected) }));
       router.refresh();
     });
   }
 
   return (
     <section className="sf-card p-5 sm:p-6">
-      <p className="sf-eyebrow">Change goal</p>
+      <p className="sf-eyebrow">{t("changeGoal")}</p>
       <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-        Pick the phase you&apos;re in
+        {t("pickPhase")}
       </h2>
       <p className="mt-1.5 text-[12.5px] leading-relaxed text-fg-muted">
-        Each option shows the daily target it would give you at your current weight.
+        {t("pickPhaseSub")}
       </p>
 
-      <div className="mt-5 space-y-2" role="radiogroup" aria-label="Goal">
+      <div className="mt-5 space-y-2" role="radiogroup" aria-label={t("changeGoal")}>
         {GOALS.map((goal) => {
           const preview = buildPlan(
             {
@@ -91,8 +94,8 @@ export function GoalSelector({
               key={goal.value}
               selected={selected === goal.value}
               onSelect={() => setSelected(goal.value)}
-              title={`${goal.label} — ${goal.tagline}`}
-              description={goal.description}
+              title={`${tg(goal.value)} — ${tg(`${goal.value}Tagline`)}`}
+              description={tg(`${goal.value}Body`)}
               meta={`${formatNumber(preview.targetCalories)} kcal`}
               icon={<Icon className="size-4" aria-hidden="true" />}
             />
@@ -103,13 +106,17 @@ export function GoalSelector({
       <div className="mt-5 flex items-center justify-between gap-4 border-t border-line pt-5">
         <p className="text-[12.5px] leading-relaxed text-fg-faint">
           {dirty
-            ? `Switching to ${GOALS.find((g) => g.value === selected)?.label.toLowerCase()} changes your daily calories by ${formatSigned(
-                buildPlan(stats, selected).targetCalories - buildPlan(stats, current).targetCalories,
-              )} kcal.`
-            : "This is your current goal."}
+            ? t("switchingTo", {
+                goal: tg(selected),
+                delta: formatSigned(
+                  buildPlan(stats, selected).targetCalories -
+                    buildPlan(stats, current).targetCalories,
+                ),
+              })
+            : t("currentGoalIs")}
         </p>
         <Button onClick={save} disabled={!dirty} loading={pending} className="shrink-0">
-          Save goal
+          {t("saveGoal")}
         </Button>
       </div>
     </section>

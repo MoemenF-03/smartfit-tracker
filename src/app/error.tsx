@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -16,6 +17,8 @@ export default function ErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations("ui");
+  const tc = useTranslations("common");
   useEffect(() => {
     console.error("Unhandled error:", error);
   }, [error]);
@@ -27,11 +30,10 @@ export default function ErrorBoundary({
       </div>
 
       <h1 className="mt-6 font-display text-[24px] font-semibold tracking-[-0.03em] text-fg">
-        Something broke on our side
+        {t("somethingBroke")}
       </h1>
       <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg-muted">
-        Your data is safe — this screen failed to render, nothing was written. Try again, and if it
-        keeps happening the message below is the useful part.
+        {t("somethingBrokeBody")}
       </p>
 
       {error.message && (
@@ -46,10 +48,10 @@ export default function ErrorBoundary({
           onClick={reset}
           icon={<RefreshCw className="size-4" aria-hidden="true" strokeWidth={2} />}
         >
-          Try again
+          {tc("tryAgain")}
         </Button>
         <ButtonLink href="/dashboard" variant="secondary">
-          Back to dashboard
+          {t("backToDashboard")}
         </ButtonLink>
       </div>
     </main>

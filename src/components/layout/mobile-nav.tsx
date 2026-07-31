@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 
 import { isActivePath, MOBILE_NAV_ITEMS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -13,10 +14,11 @@ import { cn } from "@/lib/utils";
  */
 export function MobileNav() {
   const pathname = usePathname();
+  const t = useTranslations("nav");
 
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("main")}
       className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-ink-950/85 backdrop-blur-xl lg:hidden"
       style={{ paddingBottom: "var(--sf-safe-bottom)" }}
     >
@@ -52,7 +54,7 @@ export function MobileNav() {
                     active ? "text-fg" : "text-fg-faint",
                   )}
                 >
-                  {item.short}
+                  {t(`short.${item.key}`)}
                 </span>
               </Link>
             </li>

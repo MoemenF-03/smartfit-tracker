@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,13 +44,8 @@ interface WizardState {
   goal: Goal | null;
 }
 
-const STEPS = [
-  { title: "Who's training?", caption: "The basics behind every calculation." },
-  { title: "Your measurements", caption: "Height and weight drive your BMR." },
-  { title: "How active are you?", caption: "Outside the gym counts too." },
-  { title: "What are you chasing?", caption: "This sets your calorie target." },
-  { title: "Your plan", caption: "Calculated from your numbers, not averages." },
-];
+/** Message-key stems under `onboarding`; the copy lives in the catalogs. */
+const STEP_KEYS = ["q1", "q2", "q3", "q4", "q5"] as const;
 
 const GOAL_ICONS = {
   bulking: TrendingUp,
@@ -59,6 +55,13 @@ const GOAL_ICONS = {
 
 export function OnboardingWizard({ initialName }: { initialName: string }) {
   const toast = useToast();
+  const tt = useTranslations("toasts");
+  const t = useTranslations("onboarding");
+  const tg = useTranslations("goals");
+  const ta = useTranslations("activity");
+  const tc = useTranslations("common");
+  const tAuth = useTranslations("auth");
+  const tm = useTranslations("macros");
   const [pending, startTransition] = useTransition();
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -85,24 +88,24 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
   const errors = useMemo(() => {
     const out: Record<string, string> = {};
     if (step === 0) {
-      if (!state.fullName.trim()) out.fullName = "We need something to call you.";
-      if (!state.age) out.age = "Age is required.";
+      if (!state.fullName.trim()) out.fullName = t("nameRequired");
+      if (!state.age) out.age = t("ageRequired");
       else if (!Number.isFinite(age) || age < 13 || age > 100)
-        out.age = "Age looks off — enter 13–100.";
-      if (!state.gender) out.gender = "Pick the formula variant that applies to you.";
+        out.age = t("ageRange");
+      if (!state.gender) out.gender = t("genderRequired");
     }
     if (step === 1) {
-      if (!state.heightCm) out.heightCm = "Height is required.";
+      if (!state.heightCm) out.heightCm = t("heightRequired");
       else if (!Number.isFinite(heightCm) || heightCm < 100 || heightCm > 250)
-        out.heightCm = "Height looks off — enter 100–250 cm.";
-      if (!state.weightKg) out.weightKg = "Weight is required.";
+        out.heightCm = t("heightRange");
+      if (!state.weightKg) out.weightKg = t("weightRequired");
       else if (!Number.isFinite(weightKg) || weightKg < 30 || weightKg > 300)
-        out.weightKg = "Weight looks off — enter 30–300 kg.";
+        out.weightKg = t("weightRange");
     }
-    if (step === 2 && !state.activityLevel) out.activityLevel = "Pick your activity level.";
-    if (step === 3 && !state.goal) out.goal = "Pick a goal.";
+    if (step === 2 && !state.activityLevel) out.activityLevel = t("activityRequired");
+    if (step === 3 && !state.goal) out.goal = t("goalRequired");
     return out;
-  }, [step, state, age, heightCm, weightKg]);
+  }, [step, state, age, heightCm, weightKg, t]);
 
   const stepValid = Object.keys(errors).length === 0;
 
@@ -140,12 +143,12 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
         goal: state.goal as Goal,
       });
       // Success redirects server-side; only failures come back.
-      if (result && !result.ok) toast.error("Setup failed", result.error);
+      if (result && !result.ok) toast.error(tt("setupFailed"), tt(result.error));
     });
   }
 
   const showError = (key: string) => (touched ? errors[key] : undefined);
-  const current = STEPS[step]!;
+  const stepKey = STEP_KEYS[step]!;
 
   return (
     <div className="w-full max-w-xl">
@@ -153,7 +156,10 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
       <div className="mb-8">
         <div className="mb-3 flex items-center justify-between">
           <p className="sf-eyebrow">
-            Step {String(step + 1).padStart(2, "0")} / {String(STEPS.length).padStart(2, "0")}
+            {t("step", {
+            current: String(step + 1).padStart(2, "0"),
+            total: String(STEP_KEYS.length).padStart(2, "0"),
+          })}
           </p>
           {plan && step < 4 && (
             <p className="sf-tabular font-mono text-[11px] text-fg-faint">
@@ -162,7 +168,7 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
           )}
         </div>
         <div className="flex gap-1.5">
-          {STEPS.map((_, index) => (
+          {STEP_KEYS.map((_, index) => (
             <div key={index} className="h-1 flex-1 overflow-hidden rounded-full bg-ink-800">
               <motion.div
                 className="h-full rounded-full bg-volt"
@@ -177,9 +183,9 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
 
       <div className="mb-7">
         <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.035em] text-fg sm:text-[34px]">
-          {current.title}
+          {t(stepKey)}
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-fg-muted">{current.caption}</p>
+        <p className="mt-2 text-sm leading-relaxed text-fg-muted">{t(`${stepKey}sub`)}</p>
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -193,44 +199,43 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
           {step === 0 && (
             <div className="space-y-5">
               <Input
-                label="Name"
+                label={tAuth("name")}
                 value={state.fullName}
                 onChange={(e) => set("fullName", e.target.value)}
-                placeholder="Alex Rivera"
+                placeholder={tAuth("namePlaceholder")}
                 autoFocus
                 error={showError("fullName")}
               />
               <Input
-                label="Age"
+                label={t("age")}
                 type="number"
                 inputMode="numeric"
                 value={state.age}
                 onChange={(e) => set("age", e.target.value)}
                 placeholder="27"
-                suffix="yrs"
+                suffix={tc("units.years")}
                 error={showError("age")}
               />
               <fieldset>
                 <legend className="mb-2 block text-[13px] font-medium tracking-tight text-fg-muted">
-                  Biological sex
+                  {t("sex")}
                 </legend>
                 <div className="grid grid-cols-2 gap-2" role="radiogroup">
                   <OptionCard
                     selected={state.gender === "male"}
                     onSelect={() => set("gender", "male")}
-                    title="Male"
+                    title={t("male")}
                     icon={<Mars className="size-4" aria-hidden="true" />}
                   />
                   <OptionCard
                     selected={state.gender === "female"}
                     onSelect={() => set("gender", "female")}
-                    title="Female"
+                    title={t("female")}
                     icon={<Venus className="size-4" aria-hidden="true" />}
                   />
                 </div>
                 <p className="mt-2 text-[12.5px] text-fg-faint">
-                  Mifflin-St Jeor uses a different constant for each — it changes your BMR by 166
-                  kcal.
+                  {t("sexNote")}
                 </p>
                 {showError("gender") && (
                   <p className="mt-2 text-[12.5px] text-critical">{errors.gender}</p>
@@ -242,49 +247,49 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
           {step === 1 && (
             <div className="space-y-5">
               <Input
-                label="Height"
+                label={t("height")}
                 type="number"
                 inputMode="decimal"
                 step="0.5"
                 value={state.heightCm}
                 onChange={(e) => set("heightCm", e.target.value)}
                 placeholder="180"
-                suffix="cm"
+                suffix={tc("units.cm")}
                 autoFocus
                 error={showError("heightCm")}
               />
               <Input
-                label="Body weight"
+                label={t("bodyWeight")}
                 type="number"
                 inputMode="decimal"
                 step="0.1"
                 value={state.weightKg}
                 onChange={(e) => set("weightKg", e.target.value)}
                 placeholder="78.5"
-                suffix="kg"
+                suffix={tc("units.kg")}
                 error={showError("weightKg")}
                 hint={
                   showError("weightKg")
                     ? undefined
-                    : "Today's weight becomes the first point on your trend chart."
+                    : t("weightNote")
                 }
               />
               <div className="grid grid-cols-2 gap-2">
-                <StatChip icon={Ruler} label="Height" value={state.heightCm ? `${state.heightCm} cm` : "—"} />
-                <StatChip icon={Weight} label="Weight" value={state.weightKg ? `${state.weightKg} kg` : "—"} />
+                <StatChip icon={Ruler} label={t("height")} value={state.heightCm ? `${state.heightCm} cm` : "—"} />
+                <StatChip icon={Weight} label={t("weight")} value={state.weightKg ? `${state.weightKg} kg` : "—"} />
               </div>
             </div>
           )}
 
           {step === 2 && (
-            <div className="space-y-2" role="radiogroup" aria-label="Activity level">
+            <div className="space-y-2" role="radiogroup" aria-label={t("q3")}>
               {ACTIVITY_LEVELS.map((level) => (
                 <OptionCard
                   key={level.value}
                   selected={state.activityLevel === level.value}
                   onSelect={() => set("activityLevel", level.value)}
-                  title={level.label}
-                  description={level.description}
+                  title={ta(level.value)}
+                  description={ta(`${level.value}Body`)}
                   meta={`×${level.multiplier}`}
                 />
               ))}
@@ -295,7 +300,7 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
           )}
 
           {step === 3 && (
-            <div className="space-y-2" role="radiogroup" aria-label="Goal">
+            <div className="space-y-2" role="radiogroup" aria-label={t("q4")}>
               {GOALS.map((goal) => {
                 const Icon = GOAL_ICONS[goal.value];
                 return (
@@ -303,8 +308,8 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
                     key={goal.value}
                     selected={state.goal === goal.value}
                     onSelect={() => set("goal", goal.value)}
-                    title={`${goal.label} — ${goal.tagline}`}
-                    description={goal.description}
+                    title={`${tg(goal.value)} — ${tg(`${goal.value}Tagline`)}`}
+                    description={tg(`${goal.value}Body`)}
                     meta={goal.delta === 0 ? "TDEE" : formatSigned(goal.delta, " kcal")}
                     icon={<Icon className="size-4" aria-hidden="true" />}
                   />
@@ -319,7 +324,7 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
               <div className="sf-card overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-5 py-4">
                   <div>
-                    <p className="sf-eyebrow">Daily target</p>
+                    <p className="sf-eyebrow">{t("dailyTarget")}</p>
                     <p className="sf-metric mt-1.5 text-[38px] leading-none text-fg">
                       {formatNumber(plan.targetCalories)}
                       <span className="ml-1.5 font-sans text-sm font-medium text-fg-faint">
@@ -333,8 +338,8 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
                 </div>
 
                 <dl className="grid grid-cols-3 divide-x divide-line">
-                  <PlanCell label="BMR" value={formatNumber(plan.bmr)} unit="kcal" />
-                  <PlanCell label="TDEE" value={formatNumber(plan.tdee)} unit="kcal" />
+                  <PlanCell label={tg("bmr")} value={formatNumber(plan.bmr)} unit="kcal" />
+                  <PlanCell label={tg("tdee")} value={formatNumber(plan.tdee)} unit="kcal" />
                   <PlanCell
                     label={plan.calorieDelta === 0 ? "At maintenance" : plan.calorieDelta > 0 ? "Surplus" : "Deficit"}
                     value={plan.calorieDelta === 0 ? "0" : formatSigned(plan.calorieDelta)}
@@ -345,15 +350,13 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <MacroCell label="Protein" grams={plan.proteinG} color={CHART_COLORS.protein} />
-                <MacroCell label="Carbs" grams={plan.carbsG} color={CHART_COLORS.carbs} />
-                <MacroCell label="Fats" grams={plan.fatsG} color={CHART_COLORS.fats} />
+                <MacroCell label={tm("protein")} grams={plan.proteinG} color={CHART_COLORS.protein} />
+                <MacroCell label={tm("carbs")} grams={plan.carbsG} color={CHART_COLORS.carbs} />
+                <MacroCell label={tm("fats")} grams={plan.fatsG} color={CHART_COLORS.fats} />
               </div>
 
               <p className="text-[12.5px] leading-relaxed text-fg-faint">
-                Protein is set at 2 g per kg of bodyweight, fats at 25% of your target calories,
-                and carbohydrate fills the remainder. Everything recalculates when you log a new
-                body weight or change your goal.
+                {t("macroNote")}
               </p>
             </div>
           )}
@@ -368,18 +371,18 @@ export function OnboardingWizard({ initialName }: { initialName: string }) {
             disabled={pending}
             icon={<ArrowLeft className="size-4" aria-hidden="true" />}
           >
-            Back
+            {tc("back")}
           </Button>
         )}
         <div className="flex-1" />
-        {step < STEPS.length - 1 ? (
+        {step < STEP_KEYS.length - 1 ? (
           <Button onClick={() => go(step + 1)} size="lg" className="min-w-36">
-            Continue
+            {tc("continue")}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
         ) : (
           <Button onClick={submit} size="lg" loading={pending} className="min-w-44">
-            Start tracking
+            {t("startTracking")}
             <Check className="size-4" aria-hidden="true" />
           </Button>
         )}

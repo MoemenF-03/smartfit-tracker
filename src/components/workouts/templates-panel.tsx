@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ClipboardList, Copy, Pencil, Play, Plus, Trash2 } from "lucide-react";
@@ -54,6 +55,8 @@ export function TemplatesPanel({
   today: string;
 }) {
   const router = useRouter();
+  const tw = useTranslations("workouts");
+  const tpl = useTranslations("templates");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
 
@@ -70,7 +73,7 @@ export function TemplatesPanel({
                 // Placeholder identity: the real id only exists once the insert
                 // returns, which is why this card renders without actions.
                 id: `pending-${action.source.id}`,
-                name: `${action.source.name} copy`,
+                name: `${action.source.name} (copy)`,
                 use_count: 0,
                 last_used_on: null,
               },
@@ -97,15 +100,15 @@ export function TemplatesPanel({
 
       if (!result.ok) {
         setFieldErrors(result.fieldErrors);
-        toast.error("Couldn't save the template", result.error);
+        toast.error(tpl("saveFailedTitle"), result.error);
         return;
       }
 
       setFieldErrors(undefined);
       setEditorOpen(false);
       toast.success(
-        id ? "Template updated" : "Template saved",
-        id ? draft.name : "Start your next session from it in one tap.",
+        id ? tpl("templateUpdated") : tpl("templateSaved"),
+        id ? draft.name : tpl("startFromItBody"),
       );
       router.refresh();
     });
@@ -116,9 +119,9 @@ export function TemplatesPanel({
       applyOptimistic({ kind: "duplicate", source: template });
       const result = await duplicateWorkoutTemplate(template.id);
       if (!result.ok) {
-        toast.error("Couldn't duplicate", result.error);
+        toast.error(tpl("duplicateFailed"), result.error);
       } else {
-        toast.success("Template duplicated", `Edit the copy to fork ${template.name}.`);
+        toast.success(tpl("templateDuplicated"), tpl("forkHint", { name: template.name }));
       }
       router.refresh();
     });
@@ -130,9 +133,9 @@ export function TemplatesPanel({
       applyOptimistic({ kind: "remove", id: template.id });
       const result = await deleteWorkoutTemplate(template.id);
       if (!result.ok) {
-        toast.error("Couldn't delete", result.error);
+        toast.error(tpl("deleteFailedShort"), result.error);
       } else {
-        toast.success("Template deleted", template.name);
+        toast.success(tpl("templateDeletedShort"), template.name);
       }
       router.refresh();
     });
@@ -143,14 +146,14 @@ export function TemplatesPanel({
       {rows.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title="No templates yet"
-          description="Build “Leg Day” once — every future leg day opens with your last weights already in the boxes."
+          title={tw("noTemplates")}
+          description={tw("noTemplatesBody")}
           action={
             <Button
               onClick={() => openEditor(null)}
               icon={<Plus className="size-4" aria-hidden="true" strokeWidth={2.5} />}
             >
-              New template
+              {tpl("newTemplateShort")}
             </Button>
           }
         />
@@ -158,7 +161,7 @@ export function TemplatesPanel({
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <p className="sf-tabular font-mono text-[11.5px] text-fg-faint">
-              {rows.length} {rows.length === 1 ? "template" : "templates"}
+              {tpl("templateCount", { count: rows.length })}
             </p>
             <Button
               variant="secondary"
@@ -166,7 +169,7 @@ export function TemplatesPanel({
               onClick={() => openEditor(null)}
               icon={<Plus className="size-3.5" aria-hidden="true" strokeWidth={2.5} />}
             >
-              New template
+              {tpl("newTemplateShort")}
             </Button>
           </div>
 
@@ -195,16 +198,16 @@ export function TemplatesPanel({
         fieldErrors={fieldErrors}
         initial={editing ? toDraft(editing) : null}
         knownExercises={knownExercises}
-        title={editing ? "Edit template" : "New template"}
+        title={editing ? tpl("editTemplate") : tpl("newTemplateShort")}
       />
 
       <ConfirmDialog
         open={confirmTarget !== null}
         onClose={() => setConfirmTarget(null)}
         onConfirm={() => confirmTarget && handleDelete(confirmTarget)}
-        title="Delete this template?"
+        title={tw("deleteTemplateTitle")}
         // True only because workout_sessions.template_id is `on delete set null`.
-        description={`“${confirmTarget?.name ?? ""}” will be removed. Every workout you already logged from it is kept — only the blueprint goes.`}
+        description={tpl("deleteWorkoutTemplateBody", { name: confirmTarget?.name ?? "" })}
       />
     </>
   );
@@ -227,6 +230,8 @@ function TemplateCard({
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const tw = useTranslations("workouts");
+  const tpl = useTranslations("templates");
   const exercises = template.workout_template_exercises ?? [];
   // Shared with buildTemplatePrefill, which decides how many set rows the live
   // session actually creates. A local sum here would drift: it clamps nothing,
@@ -250,12 +255,12 @@ function TemplateCard({
           </h2>
           <p className="sf-tabular mt-1 font-mono text-[11.5px] text-fg-faint">
             {exercises.length} {exercises.length === 1 ? "exercise" : "exercises"} · {totalSets}{" "}
-            sets · {lastUsedLabel(template.last_used_on, today)}
+            sets · {lastUsedLabel(template.last_used_on, today, tpl)}
           </p>
         </div>
 
         {pendingCopy ? (
-          <p className="text-[12px] text-fg-faint">Copying…</p>
+          <p className="text-[12px] text-fg-faint">{tw("copying")}</p>
         ) : (
           <div className="flex shrink-0 items-center gap-1.5">
             <ButtonLink
@@ -263,7 +268,7 @@ function TemplateCard({
               size="sm"
               icon={<Play className="size-3.5" aria-hidden="true" strokeWidth={2.5} />}
             >
-              Start
+              {tw("start")}
             </ButtonLink>
             <IconAction label={`Edit ${template.name}`} onClick={onEdit} disabled={busy}>
               <Pencil className="size-3.5" aria-hidden="true" />
@@ -276,7 +281,7 @@ function TemplateCard({
               <Copy className="size-3.5" aria-hidden="true" />
             </IconAction>
             <IconAction
-              label={`Delete ${template.name}`}
+              label={tw("deleteTemplateAria", { name: template.name })}
               onClick={onDelete}
               disabled={busy}
               danger
@@ -342,12 +347,16 @@ function IconAction({
   );
 }
 
-function lastUsedLabel(lastUsedOn: string | null, today: string): string {
-  if (!lastUsedOn) return "Never used";
+function lastUsedLabel(
+  lastUsedOn: string | null,
+  today: string,
+  tpl: (key: string, values?: Record<string, string>) => string,
+): string {
+  if (!lastUsedOn) return tpl("neverUsed");
   // Checked against the server's date first: formatDateRelative decides "Today"
   // off the browser clock, which can disagree with the profile timezone.
-  if (lastUsedOn === today) return "Used today";
-  return `Used ${formatDateRelative(lastUsedOn)}`;
+  if (lastUsedOn === today) return tpl("usedToday");
+  return tpl("usedOn", { when: formatDateRelative(lastUsedOn) });
 }
 
 function toDraft(template: TemplateWithExercises): TemplateDraft {

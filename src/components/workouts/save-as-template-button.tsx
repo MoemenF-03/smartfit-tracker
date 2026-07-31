@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { ClipboardList } from "lucide-react";
 
@@ -27,6 +28,9 @@ export function SaveAsTemplateButton({
   defaultName: string;
 }) {
   const router = useRouter();
+  const tw = useTranslations("workouts");
+  const tc = useTranslations("common");
+  const tpl = useTranslations("templates");
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(defaultName);
@@ -45,11 +49,11 @@ export function SaveAsTemplateButton({
 
       if (!result.ok) {
         setFieldErrors(result.fieldErrors);
-        toast.error("Couldn't save the template", result.error);
+        toast.error(tpl("saveFailedTitle"), result.error);
         return;
       }
 
-      toast.success("Template saved", "Start your next session from it in one tap.");
+      toast.success(tpl("templateSaved"), tpl("startFromItBody"));
       router.push("/workouts/templates");
     });
   }
@@ -62,33 +66,33 @@ export function SaveAsTemplateButton({
         onClick={openDialog}
         icon={<ClipboardList className="size-3.5" aria-hidden="true" />}
       >
-        Save as template
+        {tw("saveAsTemplate")}
       </Button>
 
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Save as template"
-        description="Sets, reps and rest targets are taken from what you actually lifted in this session, so the template is honest rather than aspirational."
+        title={tw("saveAsTemplate")}
+        description={tw("saveAsTemplateBody")}
         className="max-w-md"
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button onClick={save} loading={pending} disabled={!name.trim()}>
-              Save template
+              {tpl("saveTemplate")}
             </Button>
           </>
         }
       >
         <Input
-          label="Template name"
+          label={tw("templateName")}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Leg Day"
+          placeholder={tw("legDayPlaceholder")}
           error={fieldErrors?.name}
-          hint="Weights are never copied — every future session prefills from your most recent performance."
+          hint={tw("weightsNeverCopied")}
         />
       </Modal>
     </>

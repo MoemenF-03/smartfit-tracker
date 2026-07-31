@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { CHART_COLORS } from "@/components/charts/chart-core";
@@ -37,6 +38,7 @@ export function ProgressRing({
   children,
   inner,
 }: ProgressRingProps) {
+  const ta = useTranslations("analytics");
   const safeTarget = target > 0 ? target : 1;
   const ratio = value / safeTarget;
   const progress = clamp(ratio, 0, 1);
@@ -57,7 +59,7 @@ export function ProgressRing({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         role="img"
-        aria-label={`${Math.round(ratio * 100)} percent of target`}
+        aria-label={ta("percentOfTarget", { percent: Math.round(ratio * 100) })}
         className="-rotate-90"
       >
         <defs>

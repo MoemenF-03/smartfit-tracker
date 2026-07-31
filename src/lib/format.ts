@@ -1,25 +1,77 @@
 import { format, isToday, isYesterday, parseISO } from "date-fns";
+import { ar as arLocale, fr as frLocale } from "date-fns/locale";
+import type { Locale as DateFnsLocale } from "date-fns";
 
-const integer = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const oneDecimal = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
+import { DEFAULT_LOCALE, INTL_LOCALE, isLocale, type Locale } from "@/lib/locale";
 
-export function formatNumber(value: number): string {
-  return integer.format(Math.round(value));
+/**
+ * Locale-aware formatting.
+ *
+ * Every function takes an OPTIONAL locale and defaults to English, so existing
+ * call sites keep compiling while surfaces are migrated one at a time.
+ *
+ * Digits are always Western — `INTL_LOCALE` pins Arabic to `ar-u-nu-latn`
+ * because `tabular-nums` is a no-op for Arabic-Indic numerals, and every
+ * aligned column and chart axis in this app depends on it.
+ */
+
+const DATE_LOCALES: Partial<Record<Locale, DateFnsLocale>> = {
+  ar: arLocale,
+  fr: frLocale,
+};
+
+function tag(locale?: string): string {
+  return isLocale(locale) ? INTL_LOCALE[locale] : INTL_LOCALE[DEFAULT_LOCALE];
+}
+
+/** The date-fns locale object for a UI locale, or undefined for English. */
+export function dateFnsLocaleFor(locale?: string): DateFnsLocale | undefined {
+  return isLocale(locale) ? DATE_LOCALES[locale] : undefined;
+}
+
+// Formatter construction is not free and these are called in list loops.
+const numberCache = new Map<string, Intl.NumberFormat>();
+
+function integerFor(locale?: string): Intl.NumberFormat {
+  const key = `i:${tag(locale)}`;
+  let fmt = numberCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(tag(locale), { maximumFractionDigits: 0 });
+    numberCache.set(key, fmt);
+  }
+  return fmt;
+}
+
+function oneDecimalFor(locale?: string): Intl.NumberFormat {
+  const key = `d:${tag(locale)}`;
+  let fmt = numberCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(tag(locale), {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    numberCache.set(key, fmt);
+  }
+  return fmt;
+}
+
+const integer = integerFor();
+const oneDecimal = oneDecimalFor();
+
+export function formatNumber(value: number, locale?: string): string {
+  return integerFor(locale).format(Math.round(value));
 }
 
 export function formatKcal(value: number): string {
   return `${integer.format(Math.round(value))}`;
 }
 
-export function formatGrams(value: number): string {
-  return `${integer.format(Math.round(value))}g`;
+export function formatGrams(value: number, locale?: string): string {
+  return `${integerFor(locale).format(Math.round(value))}g`;
 }
 
-export function formatWeight(kg: number): string {
-  return `${oneDecimal.format(kg)} kg`;
+export function formatWeight(kg: number, locale?: string): string {
+  return `${oneDecimalFor(locale).format(kg)} kg`;
 }
 
 /** Signed value with an explicit + so a surplus reads as a surplus. */
@@ -64,32 +116,46 @@ export function parseDateOnly(iso: string): Date {
   return parseISO(`${iso}T00:00:00`);
 }
 
-export function formatDateLong(iso: string): string {
-  return format(parseDateOnly(iso), "EEEE, d MMMM");
+export function formatDateLong(iso: string, locale?: string): string {
+  return format(parseDateOnly(iso), "EEEE, d MMMM", { locale: dateFnsLocaleFor(locale) });
 }
 
-export function formatDateShort(iso: string): string {
-  return format(parseDateOnly(iso), "d MMM yyyy");
+export function formatDateShort(iso: string, locale?: string): string {
+  return format(parseDateOnly(iso), "d MMM yyyy", { locale: dateFnsLocaleFor(locale) });
 }
 
 /** "Today" / "Yesterday" / "Mon 14 Jul" — for date navigators and lists. */
-export function formatDateRelative(iso: string): string {
+/**
+ * "Today" / "Yesterday" / "Mon 14 Jul".
+ *
+ * The two relative words are the caller's to translate — pass them in — because
+ * this module has no translation context and must stay importable from the edge
+ * middleware and from Client Components alike.
+ */
+export function formatDateRelative(
+  iso: string,
+  locale?: string,
+  words?: { today: string; yesterday: string },
+): string {
   const date = parseDateOnly(iso);
-  if (isToday(date)) return "Today";
-  if (isYesterday(date)) return "Yesterday";
-  return format(date, "EEE d MMM");
+  if (isToday(date)) return words?.today ?? "Today";
+  if (isYesterday(date)) return words?.yesterday ?? "Yesterday";
+  return format(date, "EEE d MMM", { locale: dateFnsLocaleFor(locale) });
 }
 
-export function formatDayTick(iso: string): string {
-  return format(parseDateOnly(iso), "d MMM");
+export function formatDayTick(iso: string, locale?: string): string {
+  return format(parseDateOnly(iso), "d MMM", { locale: dateFnsLocaleFor(locale) });
 }
 
-/** Greeting that matches the wall clock, not the server clock. */
-export function greetingFor(hour: number): string {
-  if (hour < 5) return "Still up";
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+/**
+ * Which greeting the wall clock calls for, as a message key under `dashboard`.
+ * Returning a key rather than prose is what lets the caller translate it.
+ */
+export function greetingKeyFor(hour: number): "greetingLate" | "greetingMorning" | "greetingAfternoon" | "greetingEvening" {
+  if (hour < 5) return "greetingLate";
+  if (hour < 12) return "greetingMorning";
+  if (hour < 18) return "greetingAfternoon";
+  return "greetingEvening";
 }
 
 /** First name only — "Alex Rivera" → "Alex". */

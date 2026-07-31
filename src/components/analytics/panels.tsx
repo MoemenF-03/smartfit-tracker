@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
 
 import { BarChart } from "@/components/charts/bar-chart";
 import { LineChart } from "@/components/charts/line-chart";
@@ -50,6 +51,9 @@ export function WeightPanel({
 }: {
   points: { x: string; y: number | null }[];
 }) {
+  const ta = useTranslations("analytics");
+  const locale = useLocale();
+  const t = useTranslations("analytics");
   const values = points.map((p) => p.y).filter((v): v is number => v !== null);
   const first = values[0];
   const last = values.at(-1);
@@ -57,16 +61,16 @@ export function WeightPanel({
 
   return (
     <ChartPanel
-      eyebrow="Body composition"
-      title="Body weight trend"
+      eyebrow={t("bodyComposition")}
+      title={t("weightTrend")}
       description={
         values.length >= 2
-          ? `${change >= 0 ? "+" : ""}${change.toFixed(1)} kg across the window. Gaps are days you didn't weigh in — not zeros.`
-          : "Weigh in on a few mornings and the trend line takes shape."
+          ? t("weightTrendDesc", { change: `${change >= 0 ? "+" : ""}${change.toFixed(1)}` })
+          : t("weightTrendEmpty")
       }
       empty={
         values.length < 2
-          ? "At least two weigh-ins are needed before a trend means anything. Log one from your profile."
+          ? t("weightTrendNeedsTwo")
           : undefined
       }
     >
@@ -74,8 +78,8 @@ export function WeightPanel({
         data={points}
         height={240}
         formatValue={(value) => value.toFixed(1)}
-        formatX={formatDayTick}
-        seriesLabel="Body weight"
+        formatX={(iso) => formatDayTick(iso, locale)}
+        seriesLabel={ta("seriesBodyWeight")}
       />
     </ChartPanel>
   );
@@ -88,6 +92,10 @@ export function CaloriesPanel({
   points: { x: string; y: number }[];
   target: number;
 }) {
+  const ta = useTranslations("analytics");
+  const locale = useLocale();
+  const t = useTranslations("analytics");
+  const tn = useTranslations("nutrition");
   const logged = points.filter((point) => point.y > 0);
   const average =
     logged.length > 0
@@ -96,65 +104,72 @@ export function CaloriesPanel({
 
   return (
     <ChartPanel
-      eyebrow="Nutrition"
-      title="Daily calories vs target"
+      eyebrow={tn("eyebrow")}
+      title={t("caloriesTitle")}
       description={
         logged.length > 0
-          ? `Averaging ${formatNumber(average)} kcal on the ${logged.length} days you logged, against a ${formatNumber(target)} kcal target.`
-          : "Log some meals and this fills in."
+          ? t("caloriesDesc", { avg: formatNumber(average), days: logged.length, target: formatNumber(target) })
+          : t("caloriesEmptyDesc")
       }
-      empty={logged.length === 0 ? "No meals logged in this window yet." : undefined}
+      empty={logged.length === 0 ? t("caloriesEmpty") : undefined}
     >
       <BarChart
         data={points}
         height={240}
         formatValue={(value) => `${formatNumber(value)} kcal`}
         formatTick={formatCompact}
-        formatX={formatDayTick}
-        seriesLabel="Calories"
-        reference={{ value: target, label: `Target ${formatCompact(target)}` }}
+        formatX={(iso) => formatDayTick(iso, locale)}
+        seriesLabel={ta("seriesCalories")}
+        reference={{ value: target, label: ta("targetRef", { value: formatCompact(target) }) }}
       />
     </ChartPanel>
   );
 }
 
 export function MacroPanel({ points }: { points: MacroPoint[] }) {
+  const t = useTranslations("analytics");
+  const locale = useLocale();
+  const tn = useTranslations("nutrition");
   const hasData = points.some((point) => point.protein + point.carbs + point.fats > 0);
 
   return (
     <ChartPanel
-      eyebrow="Nutrition"
-      title="Macro composition"
-      description="Grams per day, stacked. Watch whether protein holds steady while calories move."
-      empty={hasData ? undefined : "No macros logged in this window yet."}
+      eyebrow={tn("eyebrow")}
+      title={t("macroTitle")}
+      description={t("macroDesc")}
+      empty={hasData ? undefined : t("macroEmpty")}
     >
-      <StackedAreaChart data={points} height={250} formatX={formatDayTick} />
+      <StackedAreaChart data={points} height={250} formatX={(iso) => formatDayTick(iso, locale)} />
     </ChartPanel>
   );
 }
 
 export function VolumePanel({ points }: { points: { x: string; y: number }[] }) {
+  const ta = useTranslations("analytics");
+  const locale = useLocale();
+  const t = useTranslations("analytics");
+  const tw = useTranslations("workouts");
   const trained = points.filter((point) => point.y > 0);
   const total = trained.reduce((sum, point) => sum + point.y, 0);
 
   return (
     <ChartPanel
-      eyebrow="Training"
-      title="Workout volume"
+      eyebrow={tw("eyebrow")}
+      title={t("volumeTitle")}
       description={
         trained.length > 0
-          ? `${formatNumber(total)} kg moved across ${trained.length} ${trained.length === 1 ? "session" : "sessions"} — Σ reps × weight.`
-          : "Volume is Σ reps × weight across every set of a session."
+          ? t("volumeDesc", { total: formatNumber(total), count: trained.length })
+          : t("volumeDescEmpty")
       }
-      empty={trained.length === 0 ? "No sessions logged in this window yet." : undefined}
+      empty={trained.length === 0 ? t("volumeEmpty") : undefined}
     >
       <BarChart
         data={points}
         height={240}
         formatValue={(value) => `${formatNumber(value)} kg`}
         formatTick={formatCompact}
-        formatX={formatDayTick}
-        seriesLabel="Volume"
+        formatX={(iso) => formatDayTick(iso, locale)}
+        seriesLabel={ta("seriesVolume")}
       />
     </ChartPanel>
   );

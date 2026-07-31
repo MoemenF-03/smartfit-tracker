@@ -1,6 +1,7 @@
 "use server";
 
 import { requireOnboardedProfile } from "@/lib/auth";
+import { getTranslations } from "next-intl/server";
 import { getToday, resolveDateParam } from "@/lib/dates";
 import { getMealTemplateById, getMealsForDate } from "@/lib/queries";
 import { revalidateMealTemplates, revalidateNutrition } from "@/lib/revalidate";
@@ -13,7 +14,7 @@ import type {
   MealType,
 } from "@/lib/types";
 import { MEAL_TYPES } from "@/lib/types";
-import { hasErrors, type FieldErrors } from "@/lib/validation";
+import { hasErrors, type FieldErrors, type ValidationCopy } from "@/lib/validation";
 
 /**
  * Meal & full-day template mutations.
@@ -86,19 +87,20 @@ export interface ApplyOutcome {
 // rebuilt over object fields rather than contorting the draft into a form.
 
 function requiredName(
+  v: ValidationCopy,
   value: unknown,
   key: string,
   errors: FieldErrors,
-  label = "Name",
+  label: string,
   max = 80,
 ): string {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) {
-    errors[key] = `${label} is required.`;
+    errors[key] = v("required", { label });
     return "";
   }
   if (text.length > max) {
-    errors[key] = `${label} must be ${max} characters or fewer.`;
+    errors[key] = v("tooLong", { label, max });
     return text.slice(0, max);
   }
   return text;
@@ -128,6 +130,7 @@ function nullableNum(value: unknown): number | null {
 }
 
 function rangedField(
+  v: ValidationCopy,
   value: unknown,
   key: string,
   errors: FieldErrors,
@@ -137,11 +140,11 @@ function rangedField(
 ): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
-    errors[key] = `${label} must be a number.`;
+    errors[key] = v("mustBeNumber", { label });
     return 0;
   }
   if (parsed < min || parsed > max) {
-    errors[key] = `${label} must be between ${min} and ${max}.`;
+    errors[key] = v("outOfRange", { label, min, max });
     return 0;
   }
   return round1(parsed);
@@ -205,7 +208,7 @@ async function insertTemplateWithItems(
   if (headerError || !template) {
     return {
       ok: false,
-      error: `Could not save the template: ${headerError?.message ?? "unknown error"}`,
+      error: "saveFailed",
     };
   }
 
@@ -219,7 +222,7 @@ async function insertTemplateWithItems(
 
   if (itemsError) {
     await supabase.from("meal_templates").delete().eq("id", templateId);
-    return { ok: false, error: `Could not save the template's items: ${itemsError.message}` };
+    return { ok: false, error: "saveFailed" };
   }
 
   revalidateMealTemplates();
@@ -235,19 +238,24 @@ export async function createMealTemplate(
   const { user } = await requireOnboardedProfile();
 
   const errors: FieldErrors = {};
-  const name = requiredName(payload.name, "name", errors);
+  const [v, f, tpl] = await Promise.all([
+    getTranslations("validation"),
+    getTranslations("fields"),
+    getTranslations("templates"),
+  ]);
+  const name = requiredName(v, payload.name, "name", errors, f("templateName"));
   const note = optionalNote(payload.note);
 
   const kindIsKnown = KIND_VALUES.includes(payload.kind);
-  if (!kindIsKnown) errors.kind = "Pick a valid template kind.";
+  if (!kindIsKnown) errors.kind = tpl("pickValidKind");
   const kind: MealTemplateKind = kindIsKnown ? payload.kind : "meal";
 
   const rawItems = Array.isArray(payload.items) ? payload.items : [];
   if (rawItems.length === 0) {
-    return { ok: false, error: "Add at least one item — an empty template does nothing when used." };
+    return { ok: false, error: "emptyTemplate" };
   }
   if (rawItems.length > MAX_ITEMS) {
-    return { ok: false, error: `A template holds at most ${MAX_ITEMS} items.` };
+    return { ok: false, error: tpl("tooManyItems", { max: MAX_ITEMS }) };
   }
 
   // A single-meal template is one slot by definition; the first item decides it,
@@ -256,30 +264,30 @@ export async function createMealTemplate(
     kind === "meal" && MEAL_TYPE_VALUES.includes(rawItems[0].type) ? rawItems[0].type : null;
 
   const items: TemplateItemRow[] = rawItems.map((item, index) => {
-    const itemName = requiredName(item.name, `item-${index}-name`, errors, "Item name");
+    const itemName = requiredName(v, item.name, `item-${index}-name`, errors, f("itemName"));
     const type = MEAL_TYPE_VALUES.includes(item.type) ? item.type : null;
-    if (!type) errors[`item-${index}-type`] = "Pick a valid meal slot.";
+    if (!type) errors[`item-${index}-type`] = tpl("pickValidSlot");
 
     return {
       user_id: user.id,
       name: itemName,
       type: sharedSlot ?? type ?? "snack",
-      calories: rangedField(item.calories, `item-${index}-calories`, errors, "Calories", 0, 20000),
-      protein_g: rangedField(item.proteinG, `item-${index}-protein`, errors, "Protein", 0, 2000),
-      carbs_g: rangedField(item.carbsG, `item-${index}-carbs`, errors, "Carbs", 0, 2000),
-      fats_g: rangedField(item.fatsG, `item-${index}-fats`, errors, "Fats", 0, 2000),
+      calories: rangedField(v, item.calories, `item-${index}-calories`, errors, f("calories"), 0, 20000),
+      protein_g: rangedField(v, item.proteinG, `item-${index}-protein`, errors, f("protein"), 0, 2000),
+      carbs_g: rangedField(v, item.carbsG, `item-${index}-carbs`, errors, f("carbs"), 0, 2000),
+      fats_g: rangedField(v, item.fatsG, `item-${index}-fats`, errors, f("fats"), 0, 2000),
       // `== null` catches an absent field too: a blank quantity box must stay
       // NULL rather than becoming 0, which the column's `> 0` check rejects.
       quantity_g:
         item.quantityG == null
           ? null
-          : rangedField(item.quantityG, `item-${index}-quantity`, errors, "Quantity", 1, 5000),
+          : rangedField(v, item.quantityG, `item-${index}-quantity`, errors, f("quantity"), 1, 5000),
       position: index,
     };
   });
 
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
+    return { ok: false, error: "checkFields", fieldErrors: errors };
   }
 
   return insertTemplateWithItems(
@@ -302,21 +310,26 @@ export async function createMealTemplateFromDate(
   const { user } = await requireOnboardedProfile();
 
   const errors: FieldErrors = {};
-  const cleanName = requiredName(name, "name", errors);
+  const [v, f, tpl] = await Promise.all([
+    getTranslations("validation"),
+    getTranslations("fields"),
+    getTranslations("templates"),
+  ]);
+  const cleanName = requiredName(v, name, "name", errors, f("templateName"));
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
+    return { ok: false, error: "checkFields", fieldErrors: errors };
   }
 
   const date = await resolveDateParam(dateParam);
   const meals = await getMealsForDate(date);
 
   if (meals.length === 0) {
-    return { ok: false, error: "There's nothing logged on that day to save." };
+    return { ok: false, error: "nothingToSave" };
   }
   if (meals.length > MAX_ITEMS) {
     return {
       ok: false,
-      error: `A template holds at most ${MAX_ITEMS} items — that day has ${meals.length}.`,
+      error: tpl("tooManyItemsDay", { max: MAX_ITEMS, count: meals.length }),
     };
   }
 
@@ -340,9 +353,14 @@ export async function createMealTemplateFromMeal(
   const { user } = await requireOnboardedProfile();
 
   const errors: FieldErrors = {};
-  const cleanName = requiredName(name, "name", errors);
+  const [v, f, tpl] = await Promise.all([
+    getTranslations("validation"),
+    getTranslations("fields"),
+    getTranslations("templates"),
+  ]);
+  const cleanName = requiredName(v, name, "name", errors, f("templateName"));
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
+    return { ok: false, error: "checkFields", fieldErrors: errors };
   }
 
   const supabase = await createClient();
@@ -352,8 +370,8 @@ export async function createMealTemplateFromMeal(
     .eq("id", mealId)
     .maybeSingle();
 
-  if (error) return { ok: false, error: `Could not read that meal: ${error.message}` };
-  if (!data) return { ok: false, error: "That meal is no longer there." };
+  if (error) return { ok: false, error: "loadFailed" };
+  if (!data) return { ok: false, error: "notFound" };
 
   const meal = data as Meal;
 
@@ -375,9 +393,14 @@ export async function renameMealTemplate(id: string, name: string): Promise<Acti
   await requireOnboardedProfile();
 
   const errors: FieldErrors = {};
-  const cleanName = requiredName(name, "name", errors);
+  const [v, f, tpl] = await Promise.all([
+    getTranslations("validation"),
+    getTranslations("fields"),
+    getTranslations("templates"),
+  ]);
+  const cleanName = requiredName(v, name, "name", errors, f("templateName"));
   if (hasErrors(errors)) {
-    return { ok: false, error: "Check the highlighted fields.", fieldErrors: errors };
+    return { ok: false, error: "checkFields", fieldErrors: errors };
   }
 
   const supabase = await createClient();
@@ -388,14 +411,14 @@ export async function renameMealTemplate(id: string, name: string): Promise<Acti
     .select("id")
     .eq("id", id)
     .maybeSingle();
-  if (!existing) return { ok: false, error: "That template no longer exists." };
+  if (!existing) return { ok: false, error: "notFound" };
 
   const { error } = await supabase
     .from("meal_templates")
     .update({ name: cleanName })
     .eq("id", id);
 
-  if (error) return { ok: false, error: `Could not rename the template: ${error.message}` };
+  if (error) return { ok: false, error: "saveFailed" };
 
   revalidateMealTemplates();
   return { ok: true };
@@ -409,7 +432,7 @@ export async function deleteMealTemplate(id: string): Promise<ActionResult> {
   // ordinary meals and are untouched.
   const { error } = await supabase.from("meal_templates").delete().eq("id", id);
 
-  if (error) return { ok: false, error: `Could not delete the template: ${error.message}` };
+  if (error) return { ok: false, error: "deleteFailed" };
 
   revalidateMealTemplates();
   return { ok: true };
@@ -484,14 +507,14 @@ export async function applyTemplate(
   // DateNavigator already refuses to walk forward; the action enforces it
   // independently because it is a public endpoint. Past dates stay allowed —
   // backfilling yesterday is legitimate.
-  if (date > today) return { ok: false, error: "Can't apply a template to a future date." };
+  if (date > today) return { ok: false, error: "futureDate" };
 
   const template = await getMealTemplateById(input.templateId);
-  if (!template) return { ok: false, error: "That template no longer exists." };
+  if (!template) return { ok: false, error: "notFound" };
 
   const items = template.meal_template_items;
   if (items.length === 0) {
-    return { ok: false, error: "This template has no items left in it." };
+    return { ok: false, error: "emptyTemplate" };
   }
 
   // Replace is a full-day affordance only — wiping a logged day to drop in one
@@ -532,7 +555,7 @@ export async function applyTemplate(
   if (insertError || !insertedRows) {
     return {
       ok: false,
-      error: `Could not apply the template: ${insertError?.message ?? "unknown error"}`,
+      error: "applyFailed",
     };
   }
 
@@ -551,7 +574,7 @@ export async function applyTemplate(
     if (deleteError) {
       return {
         ok: false,
-        error: `The template was added, but the meals it should have replaced are still there: ${deleteError.message}`,
+        error: "replacePartial",
       };
     }
     replaced = staleIds.length;
@@ -594,7 +617,7 @@ export async function undoApply(mealIds: string[]): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("meals").delete().in("id", ids);
 
-  if (error) return { ok: false, error: `Could not undo: ${error.message}` };
+  if (error) return { ok: false, error: "undoFailed" };
 
   revalidateNutrition();
   return { ok: true };

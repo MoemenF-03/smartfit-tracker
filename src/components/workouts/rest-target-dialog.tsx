@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
@@ -34,6 +35,8 @@ export function RestTargetDialog({
   targetSeconds: number;
   onSave: (seconds: number) => void;
 }) {
+  const tw = useTranslations("workouts");
+  const tc = useTranslations("common");
   // One source of truth: the presets write into the same box the user can type
   // in, so the two controls can never disagree about what will be saved.
   const [raw, setRaw] = useState(String(targetSeconds));
@@ -58,16 +61,16 @@ export function RestTargetDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title="Rest target"
-      description={`How long you want between sets of ${exerciseName}. Saved for this exercise, so it is already set next time.`}
+      title={tw("restTargetTitle")}
+      description={tw("restTargetBody", { exercise: exerciseName })}
       className="max-w-md"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button onClick={save} disabled={!valid}>
-            Save target
+            {tw("saveTarget")}
           </Button>
         </>
       }
@@ -78,7 +81,7 @@ export function RestTargetDialog({
             options={PRESET_OPTIONS}
             value={presetValue}
             onChange={setRaw}
-            ariaLabel="Rest target presets"
+            ariaLabel={tw("restPresetsAria")}
           />
         </div>
 
@@ -90,10 +93,14 @@ export function RestTargetDialog({
           step={5}
           value={raw}
           onChange={(event) => setRaw(event.target.value)}
-          label="Or set your own"
+          label={tw("orSetYourOwn")}
           suffix="s"
-          hint={`${REST_TARGET_MIN}–${REST_TARGET_MAX} seconds. The countdown is a target — the rest actually recorded is always the real gap between your sets.`}
-          error={trimmed !== "" && !valid ? `Enter a rest between ${REST_TARGET_MIN} and ${REST_TARGET_MAX} seconds.` : undefined}
+          hint={tw("restTargetHint", { min: REST_TARGET_MIN, max: REST_TARGET_MAX })}
+          error={
+            trimmed !== "" && !valid
+              ? tw("restTargetError", { min: REST_TARGET_MIN, max: REST_TARGET_MAX })
+              : undefined
+          }
         />
       </div>
     </Modal>

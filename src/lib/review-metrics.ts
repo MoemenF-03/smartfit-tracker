@@ -132,6 +132,12 @@ export interface ReviewCoverageInput {
 export interface ReviewReadiness {
   ready: boolean;
   /** Concrete sentences carrying the shortfall, ready to render as a checklist. */
+  /**
+   * Locale-independent tokens shaped `<messageKey>:<count>`, resolved against
+   * the `coach` namespace at render time. They are persisted inside
+   * `ai_reviews.content`, so rows written before i18n hold English sentences
+   * instead — the renderer falls back to printing those verbatim.
+   */
   gaps: string[];
   nutritionDays: number;
   sessions: number;
@@ -242,16 +248,16 @@ export function assessReadiness(coverage: ReviewCoverageInput): ReviewReadiness 
 
   const gaps: string[] = [];
   if (nutritionDays < MIN_NUTRITION_DAYS) {
-    gaps.push(`Log ${plural(MIN_NUTRITION_DAYS - nutritionDays, "more day", "more days")} of meals`);
+    gaps.push(`gapLogMealDays:${MIN_NUTRITION_DAYS - nutritionDays}`);
   }
   if (sessions < MIN_SESSIONS) {
-    gaps.push(`Record ${plural(MIN_SESSIONS - sessions, "more workout", "more workouts")}`);
+    gaps.push(`gapRecordWorkouts:${MIN_SESSIONS - sessions}`);
   }
   if (weighIns < MIN_WEIGH_INS) {
-    gaps.push(weighInGap(MIN_WEIGH_INS - weighIns));
+    gaps.push(`gapWeighIn:${MIN_WEIGH_INS - weighIns}`);
   }
   if (spanDays < MIN_SPAN_DAYS) {
-    gaps.push(`Keep logging for ${plural(MIN_SPAN_DAYS - spanDays, "more day", "more days")}`);
+    gaps.push(`gapKeepLogging:${MIN_SPAN_DAYS - spanDays}`);
   }
 
   const met =
@@ -267,16 +273,6 @@ export function assessReadiness(coverage: ReviewCoverageInput): ReviewReadiness 
     weighIns,
     spanDays,
   };
-}
-
-function plural(count: number, singular: string, pluralForm: string): string {
-  return count === 1 ? `1 ${singular}` : `${count} ${pluralForm}`;
-}
-
-function weighInGap(shortfall: number): string {
-  if (shortfall === 1) return "Weigh in once more";
-  if (shortfall === 2) return "Weigh in twice more";
-  return `Weigh in ${shortfall} more times`;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Layers, Repeat, Weight } from "lucide-react";
@@ -13,7 +14,10 @@ import { sessionSetCount, sessionVolume } from "@/lib/aggregate";
 import { getSessionById } from "@/lib/queries";
 import { sumBy } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Session" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("workouts");
+  return { title: t("title") };
+}
 
 export default async function SessionDetailPage({
   params,
@@ -21,6 +25,7 @@ export default async function SessionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   await requireOnboardedProfile();
+  const [t, locale] = await Promise.all([getTranslations("workouts"), getLocale()]);
   const { id } = await params;
 
   const session = await getSessionById(id);
@@ -39,14 +44,14 @@ export default async function SessionDetailPage({
         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Workouts
+        {t("title")}
       </Link>
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <p className="sf-eyebrow">{formatDateLong(session.performed_on)}</p>
+          <p className="sf-eyebrow">{formatDateLong(session.performed_on, locale)}</p>
           <h1 className="font-display text-[28px] font-semibold leading-none tracking-[-0.035em] text-fg sm:text-[34px]">
-            {session.name}
+            <bdi>{session.name}</bdi>
           </h1>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -57,11 +62,11 @@ export default async function SessionDetailPage({
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Volume" value={formatNumber(volume)} unit="kg" icon={Weight} />
-        <Stat label="Total sets" value={String(sets)} icon={Layers} />
-        <Stat label="Total reps" value={String(reps)} icon={Repeat} />
+        <Stat label={t("volume")} value={formatNumber(volume)} unit="kg" icon={Weight} />
+        <Stat label={t("totalSets")} value={String(sets)} icon={Layers} />
+        <Stat label={t("totalReps")} value={String(reps)} icon={Repeat} />
         <Stat
-          label="Duration"
+          label={t("duration")}
           value={session.duration_seconds > 0 ? formatDuration(session.duration_seconds) : "—"}
           icon={Clock}
         />
@@ -85,7 +90,7 @@ export default async function SessionDetailPage({
             <section key={exercise.id} className="sf-card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
                 <h2 className="font-display text-[15px] font-semibold tracking-tight text-fg">
-                  {exercise.name}
+                  <bdi>{exercise.name}</bdi>
                 </h2>
                 <p className="sf-tabular font-mono text-[11.5px] text-fg-faint">
                   {formatNumber(exerciseVolume)} kg
@@ -98,19 +103,19 @@ export default async function SessionDetailPage({
                   <thead>
                     <tr className="border-b border-line">
                       <th scope="col" className="sf-eyebrow px-4 py-2.5 text-left sm:px-5">
-                        Set
+                        {t("set")}
                       </th>
                       <th scope="col" className="sf-eyebrow px-4 py-2.5 text-right">
-                        Weight
+                        {t("weight")}
                       </th>
                       <th scope="col" className="sf-eyebrow px-4 py-2.5 text-right">
-                        Reps
+                        {t("reps")}
                       </th>
                       <th scope="col" className="sf-eyebrow px-4 py-2.5 text-right">
-                        Volume
+                        {t("volume")}
                       </th>
                       <th scope="col" className="sf-eyebrow px-4 py-2.5 text-right sm:px-5">
-                        Rest
+                        {t("rest")}
                       </th>
                     </tr>
                   </thead>
@@ -144,7 +149,7 @@ export default async function SessionDetailPage({
 
       {session.notes && (
         <section className="sf-card p-5 sm:p-6">
-          <p className="sf-eyebrow">Notes</p>
+          <p className="sf-eyebrow">{t("notes")}</p>
           <p className="mt-3 whitespace-pre-wrap text-[14px] leading-relaxed text-fg-muted">
             {session.notes}
           </p>

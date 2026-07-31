@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Plus, Trash2, UtensilsCrossed } from "lucide-react";
@@ -107,6 +108,11 @@ function itemFromDraft(draft: MealDraft): DraftItem {
  */
 export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
   const router = useRouter();
+  const tpl = useTranslations("templates");
+  const tw = useTranslations("workouts");
+  const tt = useTranslations("toasts");
+  const tMeals = useTranslations("meals");
+  const tn = useTranslations("nutrition");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
 
@@ -136,14 +142,14 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
     setKind(next);
     if (next === "meal" && items.length > 1) {
       setItems((current) => current.slice(0, 1));
-      toast.info("Trimmed to one item", "A single-meal template holds exactly one.");
+      toast.info(tpl("trimmedToOne"), tpl("trimmedToOneBody"));
     }
   }
 
   function handleAdd(draft: MealDraft) {
     const item = itemFromDraft(draft);
     if (!item.name) {
-      setItemErrors({ name: "Give the item a name." });
+      setItemErrors({ name: tpl("itemNameRequired") });
       return;
     }
 
@@ -158,7 +164,7 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
 
   function save() {
     if (items.length === 0) {
-      toast.error("Nothing to save", "Add at least one item first.");
+      toast.error(tpl("nothingToSave"), tpl("nothingToSaveBody"));
       return;
     }
 
@@ -190,12 +196,12 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
         const itemProblem = Object.entries(result.fieldErrors ?? {}).find(([key]) =>
           key.startsWith("item-"),
         );
-        toast.error("Couldn't save the template", itemProblem?.[1] ?? result.error);
+        toast.error(tpl("saveFailedTitle"), itemProblem?.[1] ?? result.error);
         return;
       }
 
       setFieldErrors(undefined);
-      toast.success("Template saved", `${name.trim()} is ready to use.`);
+      toast.success(tt("templateSaved"), `${name.trim()} is ready to use.`);
       router.push("/nutrition/templates");
     });
   }
@@ -210,35 +216,35 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
     <div className="space-y-4 pb-32 lg:pb-24">
       <section className="sf-card space-y-4 p-5 sm:p-6">
         <div className="space-y-2">
-          <p className="sf-eyebrow">Kind</p>
+          <p className="sf-eyebrow">{tpl("kind")}</p>
           <Segmented
-            options={MEAL_TEMPLATE_KINDS}
+            options={MEAL_TEMPLATE_KINDS.map((k) => ({ value: k.value, label: tMeals(k.labelKey) }))}
             value={kind}
             onChange={changeKind}
-            ariaLabel="Template kind"
+            ariaLabel={tpl("kindAria")}
           />
           <p className="text-[12.5px] leading-relaxed text-fg-faint">
             {singleMeal
-              ? "One meal you eat often — drop it into any slot when you use it."
-              : "A whole day's eating, saved across breakfast, lunch, dinner and snacks."}
+              ? tpl("mealKindNote")
+              : tpl("dayKindNote")}
           </p>
         </div>
 
         <Input
-          label="Template name"
+          label={tpl("templateName")}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder={singleMeal ? "Overnight oats" : "High-protein rest day"}
+          placeholder={singleMeal ? tpl("mealNamePlaceholderSingle") : tpl("mealNamePlaceholderDay")}
           error={fieldErrors?.name}
         />
 
         <Textarea
-          label="Note"
+          label={tpl("note")}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           rows={2}
-          placeholder="Optional — what this is for, or anything to remember when you use it."
-          hint="Shown on the template card. 300 characters max."
+          placeholder={tpl("builderNotesPlaceholder")}
+          hint={tpl("noteHint")}
         />
       </section>
 
@@ -252,7 +258,7 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
               <div className="flex items-baseline gap-2.5">
                 <h3 className="font-display text-[15px] font-semibold tracking-tight text-fg">
-                  {singleMeal ? "The meal" : label}
+                  {singleMeal ? tpl("theMeal") : label}
                 </h3>
                 {slotItems.length > 0 && (
                   <span className="sf-tabular font-mono text-[11.5px] text-fg-faint">
@@ -280,8 +286,8 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
               >
                 <Plus className="size-3.5" aria-hidden="true" />
                 {singleMeal
-                  ? "Add the food this template stands for"
-                  : `Nothing in ${label.toLowerCase()} yet`}
+                  ? tpl("addTheFood")
+                  : tpl("nothingInSlot", { slot: label.toLowerCase() })}
               </button>
             ) : (
               <ul className="divide-y divide-line">
@@ -313,7 +319,7 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
                       <button
                         type="button"
                         onClick={() => removeItem(item.key)}
-                        aria-label={`Remove ${item.name}`}
+                        aria-label={tn("removeItemAria", { name: item.name })}
                         className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-critical/10 hover:text-critical"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
@@ -330,13 +336,13 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
       {items.length === 0 && (
         <p className="flex items-start gap-2 px-1 text-[12.5px] leading-relaxed text-fg-faint">
           <UtensilsCrossed className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-          Nothing is written down until you save — close this page and the draft simply goes away.
+          {tpl("draftWarning")}
         </p>
       )}
 
       {/* Sticky action bar — same wrapper geometry as the live workout screen. */}
       <div
-        className="fixed inset-x-0 bottom-16 z-40 border-t border-line bg-ink-950/92 px-4 py-3 backdrop-blur-xl lg:bottom-0 lg:left-[248px] lg:px-10"
+        className="fixed inset-x-0 bottom-16 z-40 border-t border-line bg-ink-950/92 px-4 py-3 backdrop-blur-xl lg:bottom-0 lg:start-[248px] lg:px-10"
         style={{ paddingBottom: "calc(0.75rem + var(--sf-safe-bottom))" }}
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3">
@@ -354,7 +360,7 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
 
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" onClick={() => setConfirmDiscard(true)} disabled={pending}>
-              Discard
+              {tw("discard")}
             </Button>
             <Button
               onClick={save}
@@ -362,7 +368,7 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
               disabled={items.length === 0}
               icon={<Check className="size-4" aria-hidden="true" strokeWidth={2.5} />}
             >
-              Save template
+              {tpl("saveTemplate")}
             </Button>
           </div>
         </div>
@@ -376,17 +382,17 @@ export function TemplateBuilder({ aiEnabled }: { aiEnabled: boolean }) {
         pending={false}
         fieldErrors={itemErrors}
         aiEnabled={aiEnabled}
-        title="Add to the template"
-        submitLabel="Add item"
+        title={tpl("addToTemplate")}
+        submitLabel={tpl("addItem")}
       />
 
       <ConfirmDialog
         open={confirmDiscard}
         onClose={() => setConfirmDiscard(false)}
         onConfirm={() => router.push("/nutrition/templates")}
-        title="Discard this template?"
-        description="Nothing has been saved yet. The name, note and every item on this screen will be lost."
-        confirmLabel="Discard"
+        title={tpl("discardTemplate")}
+        description={tpl("discardTemplateBody")}
+        confirmLabel={tw("discard")}
       />
     </div>
   );

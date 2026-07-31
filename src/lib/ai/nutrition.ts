@@ -1,4 +1,5 @@
 import "server-only";
+import { getTranslations } from "next-intl/server";
 
 import { generateJson, isAiConfigured, type ResponseSchema } from "@/lib/ai/gemini";
 import { scaleMacrosPer100g, type Per100gMacros } from "@/lib/fitness";
@@ -98,11 +99,12 @@ export function normaliseFoodQuery(input: string): string {
  * by hand, which is always available.
  */
 export async function estimateFood(food: string, grams: number): Promise<EstimateResult> {
+  const tAi = await getTranslations("ai");
   const query = normaliseFoodQuery(food);
 
-  if (query.length < 2) return { ok: false, error: "Enter a food name first." };
+  if (query.length < 2) return { ok: false, error: tAi("foodNameFirst") };
   if (!Number.isFinite(grams) || grams <= 0 || grams > 5000) {
-    return { ok: false, error: "Enter a quantity between 1 and 5000 grams." };
+    return { ok: false, error: tAi("quantityRange") };
   }
 
   const supabase = await createClient();
@@ -148,7 +150,7 @@ export async function estimateFood(food: string, grams: number): Promise<Estimat
   }
 
   if (!isAiConfigured) {
-    return { ok: false, error: "AI estimation isn't set up. Enter the macros manually." };
+    return { ok: false, error: tAi("estimationOff") };
   }
 
   // 2. Ask the model. Only the food name is sent — no user data whatsoever.
@@ -189,7 +191,7 @@ export async function estimateFood(food: string, grams: number): Promise<Estimat
   };
 
   if (per100.proteinG + per100.carbsG + per100.fatsG > 100) {
-    return { ok: false, error: "The estimate came back implausible. Enter the macros manually." };
+    return { ok: false, error: tAi("implausible") };
   }
 
   const impliedKcal = per100.proteinG * 4 + per100.carbsG * 4 + per100.fatsG * 9;

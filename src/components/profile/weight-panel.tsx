@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useRef, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Scale, Trash2 } from "lucide-react";
@@ -22,9 +23,14 @@ import type { FieldErrors } from "@/lib/validation";
  */
 export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string }) {
   const router = useRouter();
+  const tt = useTranslations("toasts");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
+  const t = useTranslations("profile");
+  const tw = useTranslations("workouts");
+  const tc = useTranslations("common");
+  const locale = useLocale();
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>();
   const [confirmTarget, setConfirmTarget] = useState<WeightLog | null>(null);
@@ -41,12 +47,12 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
       const result = await addWeightLog(formData);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors);
-        toast.error("Couldn't log that", result.error);
+        toast.error(tt("logFailed"), tt(result.error));
         return;
       }
       setFieldErrors(undefined);
       formRef.current?.reset();
-      toast.success("Weight logged", "Your trend and targets are up to date.");
+      toast.success(t("weightLogged"), t("weightLoggedBody"));
       router.refresh();
     });
   }
@@ -56,8 +62,15 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
     startTransition(async () => {
       removeOptimistic(log.id);
       const result = await deleteWeightLog(log.id);
-      if (!result.ok) toast.error("Couldn't delete", result.error);
-      else toast.success("Entry removed", formatDateRelative(log.logged_on));
+      if (!result.ok) toast.error(tt("deleteFailed"), tt(result.error));
+      else
+        toast.success(
+          t("entryRemoved"),
+          formatDateRelative(log.logged_on, locale, {
+            today: tc("today"),
+            yesterday: tc("yesterday"),
+          }),
+        );
       router.refresh();
     });
   }
@@ -66,29 +79,29 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
     <>
       <section className="sf-card overflow-hidden">
         <div className="p-5 sm:p-6">
-          <p className="sf-eyebrow">Body weight</p>
+          <p className="sf-eyebrow">{t("weightEyebrow")}</p>
           <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-            Log a weigh-in
+            {t("weightTitle")}
           </h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-fg-muted">
-            Same time of day, same conditions. Consistency matters more than precision.
+            {t("weightSubtitle")}
           </p>
 
           <form ref={formRef} action={handleSubmit} className="mt-5 space-y-4" noValidate>
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
-                label="Weight"
+                label={tw("weight")}
                 name="weight_kg"
                 type="number"
                 inputMode="decimal"
                 step="0.1"
-                suffix="kg"
+                suffix={tc("units.kg")}
                 placeholder="78.4"
                 required
                 error={fieldErrors?.weight_kg}
               />
               <Input
-                label="Date"
+                label={t("date")}
                 name="logged_on"
                 type="date"
                 defaultValue={today}
@@ -99,14 +112,14 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
             </div>
 
             <Input
-              label="Note"
+              label={t("note")}
               name="note"
-              placeholder="Optional — morning, fasted, post-holiday…"
+              placeholder={t("notePlaceholder")}
               error={fieldErrors?.note}
             />
 
             <Button type="submit" loading={pending} fullWidth>
-              Log weight
+              {t("logWeight")}
             </Button>
           </form>
         </div>
@@ -114,9 +127,9 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
         {optimisticLogs.length === 0 ? (
           <div className="border-t border-line px-5 py-10 text-center sm:px-6">
             <Scale className="mx-auto size-5 text-fg-faint" aria-hidden="true" strokeWidth={1.75} />
-            <p className="mt-3 text-[13.5px] font-medium text-fg">No weigh-ins yet</p>
+            <p className="mt-3 text-[13.5px] font-medium text-fg">{t("noWeighIns")}</p>
             <p className="mx-auto mt-1 max-w-xs text-[12.5px] leading-relaxed text-fg-muted">
-              Your first entry sets the baseline every later change is measured against.
+              {t("noWeighInsBody")}
             </p>
           </div>
         ) : (
@@ -150,14 +163,19 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
                           )}
                         </p>
                         <p className="mt-0.5 text-[11.5px] text-fg-faint">
-                          {formatDateRelative(log.logged_on)}
+                          {formatDateRelative(log.logged_on, locale, { today: tc("today"), yesterday: tc("yesterday") })}
                           {log.note && ` · ${log.note}`}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setConfirmTarget(log)}
-                        aria-label={`Delete weigh-in from ${formatDateRelative(log.logged_on)}`}
+                        aria-label={t("deleteWeighInAria", {
+                          date: formatDateRelative(log.logged_on, locale, {
+                            today: tc("today"),
+                            yesterday: tc("yesterday"),
+                          }),
+                        })}
                         className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-faint transition-colors hover:bg-critical/10 hover:text-critical"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
@@ -175,8 +193,15 @@ export function WeightPanel({ logs, today }: { logs: WeightLog[]; today: string 
         open={confirmTarget !== null}
         onClose={() => setConfirmTarget(null)}
         onConfirm={() => confirmTarget && handleDelete(confirmTarget)}
-        title="Delete this weigh-in?"
-        description={`The entry from ${confirmTarget ? formatDateRelative(confirmTarget.logged_on).toLowerCase() : ""} will be removed from your trend. This can't be undone.`}
+        title={t("deleteWeighIn")}
+        description={t("deleteWeighInBody", {
+          date: confirmTarget
+            ? formatDateRelative(confirmTarget.logged_on, locale, {
+                today: tc("today"),
+                yesterday: tc("yesterday"),
+              })
+            : "",
+        })}
       />
     </>
   );

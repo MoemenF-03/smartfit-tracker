@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { TriangleAlert } from "lucide-react";
 
 import {
@@ -16,11 +17,6 @@ import { useToast } from "@/components/ui/toast";
 import { itemsBySlot, templateTotals, totalsFor } from "@/lib/aggregate";
 import { formatDateRelative, formatNumber } from "@/lib/format";
 import { MEAL_TYPES, type Meal, type MealType, type TemplateWithItems } from "@/lib/types";
-
-const MODE_OPTIONS: { value: ApplyMode; label: string }[] = [
-  { value: "append", label: "Add to this day" },
-  { value: "replace", label: "Replace this day" },
-];
 
 /**
  * "today" decided by the server's date, not the browser's.
@@ -62,7 +58,11 @@ export function ApplyTemplateDialog({
   existingMeals: Meal[];
   onApplied: (outcome: ApplyOutcome, template: TemplateWithItems) => void;
 }) {
+  const tpl = useTranslations("templates");
+  const tc = useTranslations("common");
+  const tn = useTranslations("nutrition");
   const toast = useToast();
+  const tt = useTranslations("toasts");
   const [pending, startTransition] = useTransition();
 
   const [mode, setMode] = useState<ApplyMode>("append");
@@ -103,11 +103,11 @@ export function ApplyTemplateDialog({
       });
 
       if (!result.ok) {
-        toast.error("Couldn't apply the template", result.error);
+        toast.error(tt("applyFailed"), tt(result.error));
         return;
       }
       if (!result.data) {
-        toast.error("Couldn't apply the template", "The server returned nothing to show.");
+        toast.error(tpl("applyFailedTitle"), tpl("applyFailedBody"));
         return;
       }
 
@@ -119,8 +119,8 @@ export function ApplyTemplateDialog({
 
   const footerLabel =
     mode === "replace"
-      ? `Replace ${existingMeals.length} ${existingMeals.length === 1 ? "meal" : "meals"}`
-      : `Add ${items.length} ${items.length === 1 ? "meal" : "meals"}`;
+      ? tpl("replaceCount", { count: existingMeals.length })
+      : tpl("addCount", { count: items.length });
 
   return (
     <>
@@ -128,11 +128,11 @@ export function ApplyTemplateDialog({
         open={open}
         onClose={onClose}
         title={template.name}
-        description={`Applying to ${dayLabel(date, today)}.`}
+        description={tpl("applyingTo", { day: dayLabel(date, today) })}
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={pending}>
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button
               variant={mode === "replace" ? "danger" : "primary"}
@@ -150,20 +150,23 @@ export function ApplyTemplateDialog({
             <div className="space-y-2">
               <p className="sf-eyebrow">How</p>
               <Segmented
-                options={MODE_OPTIONS}
+                options={[
+                  { value: "append" as ApplyMode, label: tpl("appendMode") },
+                  { value: "replace" as ApplyMode, label: tpl("replaceMode") },
+                ]}
                 value={mode}
                 onChange={setMode}
-                ariaLabel="How to apply this template"
+                ariaLabel={tpl("applyModeAria")}
               />
             </div>
           )}
 
           {!isDay && (
             <Select
-              label="Meal slot"
+              label={tn("mealSlot")}
               value={slot}
               onChange={(event) => setSlot(event.target.value as MealType)}
-              hint="Saved under one slot, but it can go anywhere today."
+              hint={tpl("slotHint")}
             >
               {MEAL_TYPES.map((meal) => (
                 <option key={meal.value} value={meal.value}>
@@ -203,7 +206,7 @@ export function ApplyTemplateDialog({
                         key={item.id}
                         className="flex items-baseline justify-between gap-3 text-[12.5px]"
                       >
-                        <span className="min-w-0 truncate text-fg-muted">{item.name}</span>
+                        <span className="min-w-0 truncate text-fg-muted"><bdi>{item.name}</bdi></span>
                         <span className="sf-tabular shrink-0 font-mono text-[11.5px] text-fg-faint">
                           {formatNumber(Number(item.calories))}
                         </span>
@@ -225,16 +228,19 @@ export function ApplyTemplateDialog({
           {items.length === 0 ? (
             <p className="flex items-start gap-2 text-[12.5px] text-critical">
               <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              This template has no items left in it.
+              {tpl("noItemsLeft")}
             </p>
           ) : (
             <p className="sf-tabular text-[12.5px] leading-relaxed text-fg-muted">
-              Your day goes from{" "}
-              <span className="font-medium text-fg">{formatNumber(dayNow.calories)}</span> to{" "}
-              <span className="font-medium text-fg">{formatNumber(dayAfter)}</span> kcal.
+              {tn.rich("dayGoesFrom", {
+                from: formatNumber(dayNow.calories),
+                to: formatNumber(dayAfter),
+                a: (chunks) => <span className="font-medium text-fg">{chunks}</span>,
+                b: (chunks) => <span className="font-medium text-fg">{chunks}</span>,
+              })}
               {mode === "append" && dayHasMeals && (
                 <span className="block text-fg-faint">
-                  Anything already logged with the same name, slot and calories is skipped.
+                  {tpl("duplicateSkipped")}
                 </span>
               )}
             </p>
@@ -247,7 +253,7 @@ export function ApplyTemplateDialog({
         onClose={() => setConfirmReplace(false)}
         onConfirm={() => run("replace")}
         loading={pending}
-        title="Replace everything logged?"
+        title={tpl("replaceEverything")}
         // Named counts, and no softening: Undo is offered for append only,
         // because the deleted rows cannot be brought back.
         description={`This deletes the ${existingMeals.length} ${
@@ -255,7 +261,7 @@ export function ApplyTemplateDialog({
         } already logged for ${dayLabel(date, today)} and replaces ${
           existingMeals.length === 1 ? "it" : "them"
         } with the ${items.length} in “${template.name}”. Deleted meals cannot be recovered.`}
-        confirmLabel="Replace"
+        confirmLabel={tpl("replaceConfirm")}
       />
     </>
   );

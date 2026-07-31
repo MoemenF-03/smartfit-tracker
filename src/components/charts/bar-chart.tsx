@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 
 import {
   AxisText,
@@ -61,6 +62,7 @@ export function BarChart({
   seriesLabel,
   reference,
 }: BarChartProps) {
+  const ta = useTranslations("analytics");
   const [hover, setHover] = useState<number | null>(null);
 
   const ticks = useMemo(() => {
@@ -96,7 +98,7 @@ export function BarChart({
               width={width}
               height={height}
               role="img"
-              aria-label={`${seriesLabel} by day`}
+              aria-label={ta("byDayAria", { series: seriesLabel })}
               className="overflow-visible"
             >
               {ticks.map((tick) => (

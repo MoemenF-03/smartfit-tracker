@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
@@ -8,10 +9,15 @@ import { requireOnboardedProfile } from "@/lib/auth";
 import { getToday } from "@/lib/dates";
 import { getMealTemplates, getMealsForDate } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Templates" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("templates");
+  return { title: t("title") };
+}
 
 export default async function MealTemplatesPage() {
   await requireOnboardedProfile();
+  const t = await getTranslations("templates");
+  const tnav = await getTranslations("nav");
   const today = await getToday();
 
   // Today's meals ride along because every card's primary action is "Use for
@@ -29,13 +35,13 @@ export default async function MealTemplatesPage() {
         className="inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:text-fg"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Nutrition
+        {tnav("nutrition")}
       </Link>
 
       <PageHeader
-        eyebrow="Nutrition"
-        title="Templates"
-        description="Meals and whole days worth repeating. Use one and it lands on today's log in a tap."
+        eyebrow={t("nutritionEyebrow")}
+        title={t("title")}
+        description={t("mealSubtitle")}
       />
 
       <TemplateList templates={templates} today={today} todaysMeals={todaysMeals} />

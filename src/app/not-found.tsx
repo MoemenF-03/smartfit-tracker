@@ -1,8 +1,10 @@
 import { Compass } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { ButtonLink } from "@/components/ui/button";
 
 export default function NotFound() {
+  const t = useTranslations("ui");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
       <div className="relative">
@@ -13,18 +15,18 @@ export default function NotFound() {
         </div>
       </div>
 
-      <p className="sf-eyebrow mt-9">Error 404</p>
+      <p className="sf-eyebrow mt-9">{t("error404")}</p>
       <h1 className="mt-3 font-display text-[26px] font-semibold tracking-[-0.03em] text-fg">
-        This page isn&apos;t in the program
+        {t("notFoundTitle")}
       </h1>
       <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg-muted">
-        The link is broken, or whatever used to be here has been deleted.
+        {t("notFoundBody")}
       </p>
 
       <div className="mt-7 flex gap-2">
-        <ButtonLink href="/dashboard">Back to dashboard</ButtonLink>
+        <ButtonLink href="/dashboard">{t("backToDashboard")}</ButtonLink>
         <ButtonLink href="/workouts" variant="secondary">
-          View workouts
+          {t("viewWorkouts")}
         </ButtonLink>
       </div>
     </main>

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 
 import { siteUrl } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -23,8 +24,9 @@ function safeNext(value: FormDataEntryValue | null): string {
 
 export async function loginAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const fieldErrors: FieldErrors = {};
-  const email = validateEmail(formData, fieldErrors);
-  const password = validatePassword(formData, fieldErrors);
+  const [v, t] = await Promise.all([getTranslations("validation"), getTranslations("auth")]);
+  const email = validateEmail(formData, fieldErrors, v);
+  const password = validatePassword(formData, fieldErrors, v);
   if (hasErrors(fieldErrors)) return { fieldErrors };
 
   const supabase = await createClient();
@@ -35,7 +37,7 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
     return {
       error:
         error.message === "Invalid login credentials"
-          ? "That email and password don't match an account."
+          ? t("invalidCredentials")
           : error.message,
     };
   }
@@ -45,9 +47,14 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
 
 export async function signupAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const fieldErrors: FieldErrors = {};
-  const fullName = requiredText(formData, "full_name", fieldErrors, "Name", 80);
-  const email = validateEmail(formData, fieldErrors);
-  const password = validatePassword(formData, fieldErrors);
+  const [v, t, f] = await Promise.all([
+    getTranslations("validation"),
+    getTranslations("auth"),
+    getTranslations("fields"),
+  ]);
+  const fullName = requiredText(formData, "full_name", fieldErrors, v, f("name"), 80);
+  const email = validateEmail(formData, fieldErrors, v);
+  const password = validatePassword(formData, fieldErrors, v);
   if (hasErrors(fieldErrors)) return { fieldErrors };
 
   const supabase = await createClient();
@@ -64,7 +71,7 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
     return {
       error:
         error.message.toLowerCase().includes("already registered")
-          ? "An account with that email already exists. Try signing in."
+          ? t("emailTaken")
           : error.message,
     };
   }

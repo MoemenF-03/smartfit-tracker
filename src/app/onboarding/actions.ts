@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 
 import { getToday } from "@/lib/dates";
@@ -32,24 +33,25 @@ const GOAL_VALUES: Goal[] = ["bulking", "shredding", "maintenance"];
  */
 export async function completeOnboarding(input: OnboardingInput): Promise<ActionResult> {
   const name = input.fullName.trim();
+  const t = await getTranslations("onboarding");
 
-  if (!name) return { ok: false, error: "Name is required." };
+  if (!name) return { ok: false, error: t("nameRequired") };
   if (!Number.isFinite(input.age) || input.age < 13 || input.age > 100)
-    return { ok: false, error: "Age must be between 13 and 100." };
-  if (!GENDERS.includes(input.gender)) return { ok: false, error: "Select a valid option." };
+    return { ok: false, error: t("ageRange") };
+  if (!GENDERS.includes(input.gender)) return { ok: false, error: t("genderRequired") };
   if (!Number.isFinite(input.heightCm) || input.heightCm < 100 || input.heightCm > 250)
-    return { ok: false, error: "Height must be between 100 and 250 cm." };
+    return { ok: false, error: t("heightRange") };
   if (!Number.isFinite(input.weightKg) || input.weightKg < 30 || input.weightKg > 300)
-    return { ok: false, error: "Weight must be between 30 and 300 kg." };
+    return { ok: false, error: t("weightRange") };
   if (!LEVELS.includes(input.activityLevel))
-    return { ok: false, error: "Select an activity level." };
-  if (!GOAL_VALUES.includes(input.goal)) return { ok: false, error: "Select a goal." };
+    return { ok: false, error: t("activityRequired") };
+  if (!GOAL_VALUES.includes(input.goal)) return { ok: false, error: t("goalRequired") };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!user) return { ok: false, error: "sessionExpired" };
 
   const { error: profileError } = await supabase
     .from("profiles")
@@ -66,7 +68,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<Action
     })
     .eq("id", user.id);
 
-  if (profileError) return { ok: false, error: `Could not save your profile: ${profileError.message}` };
+  if (profileError) return { ok: false, error: "saveFailed" };
 
   // Seed the weight history so the trend chart has a first point.
   const today = await getToday();

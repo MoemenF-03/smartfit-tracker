@@ -1,6 +1,7 @@
 "use server";
 
 import { totalsFor } from "@/lib/aggregate";
+import { getTranslations } from "next-intl/server";
 import { suggestMeals, type MealSuggestion } from "@/lib/ai/coach";
 import { estimateFood, type FoodMacros } from "@/lib/ai/nutrition";
 import { requireOnboardedProfile } from "@/lib/auth";
@@ -27,7 +28,7 @@ export async function estimateFoodAction(
   await requireOnboardedProfile();
 
   if (typeof food !== "string" || typeof grams !== "number") {
-    return { ok: false, error: "Enter a food and a quantity in grams." };
+    return { ok: false, error: (await getTranslations("ai"))("foodAndQuantity") };
   }
 
   return estimateFood(food, grams);
@@ -45,7 +46,7 @@ export async function suggestMealsAction(
 
   const date = await resolveDateParam(dateParam);
   const today = await getToday();
-  if (date > today) return { ok: false, error: "Can't plan meals for a future date." };
+  if (date > today) return { ok: false, error: (await getTranslations("ai"))("futureDate") };
 
   const plan = buildPlan(
     {

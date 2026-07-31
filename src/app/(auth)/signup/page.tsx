@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 import { SignupForm } from "./signup-form";
 
-export const metadata: Metadata = { title: "Create account" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("auth");
+  return { title: t("createAccount") };
+}
 
-export default function SignupPage() {
+export default async function SignupPage() {
+  const t = await getTranslations("auth");
+
   return (
     <div className="animate-fade-up">
       <div className="space-y-2">
-        <p className="sf-eyebrow">Get started</p>
+        <p className="sf-eyebrow">{t("getStarted")}</p>
         <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.035em] text-fg">
-          Create your account
+          {t("createAccountTitle")}
         </h1>
-        <p className="text-sm leading-relaxed text-fg-muted">
-          Two minutes of setup, then every number in the app is yours.
-        </p>
+        <p className="text-sm leading-relaxed text-fg-muted">{t("createAccountSubtitle")}</p>
       </div>
 
       <div className="mt-8">
@@ -23,12 +27,12 @@ export default function SignupPage() {
       </div>
 
       <p className="mt-8 text-center text-[13.5px] text-fg-muted">
-        Already training with us?{" "}
+        {t("alreadyTraining")}{" "}
         <Link
           href="/login"
           className="font-medium text-volt underline-offset-4 transition-colors hover:underline"
         >
-          Sign in
+          {t("signIn")}
         </Link>
       </p>
     </div>

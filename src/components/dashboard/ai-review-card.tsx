@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -39,17 +40,17 @@ import { cn } from "@/lib/utils";
 
 const AUTO_KEY = "sf.review.auto";
 
-const VERDICT_META: Record<AiReviewVerdict, { label: string; className: string }> = {
+const VERDICT_META: Record<AiReviewVerdict, { labelKey: string; className: string }> = {
   // Colour is never the only channel — the label changes with it.
-  on_track: { label: "On track", className: "border-good/35 bg-good/10 text-good" },
-  adjust: { label: "Adjust", className: "border-volt/35 bg-volt/10 text-volt" },
-  off_track: { label: "Off track", className: "border-critical/35 bg-critical/10 text-critical" },
+  on_track: { labelKey: "verdictOnTrack", className: "border-good/35 bg-good/10 text-good" },
+  adjust: { labelKey: "verdictAdjust", className: "border-volt/35 bg-volt/10 text-volt" },
+  off_track: { labelKey: "verdictOffTrack", className: "border-critical/35 bg-critical/10 text-critical" },
 };
 
-const AREA_META: Record<AiReviewAction["area"], { label: string; icon: LucideIcon }> = {
-  nutrition: { label: "Nutrition", icon: UtensilsCrossed },
-  training: { label: "Training", icon: Dumbbell },
-  tracking: { label: "Tracking", icon: NotebookPen },
+const AREA_META: Record<AiReviewAction["area"], { labelKey: string; icon: LucideIcon }> = {
+  nutrition: { labelKey: "areaNutrition", icon: UtensilsCrossed },
+  training: { labelKey: "areaTraining", icon: Dumbbell },
+  tracking: { labelKey: "areaTracking", icon: NotebookPen },
 };
 
 export function AiReviewCard({
@@ -68,6 +69,10 @@ export function AiReviewCard({
   readiness: ReviewReadiness | null;
 }) {
   const router = useRouter();
+  const tcoach = useTranslations("coach");
+  const locale = useLocale();
+  const tt = useTranslations("toasts");
+  const tn = useTranslations("nutrition");
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [pending, startGenerating] = useTransition();
@@ -130,13 +135,13 @@ export function AiReviewCard({
           return;
         }
         if (result.unchanged) {
-          toast.info("Nothing has changed", "Your numbers haven't moved since the last review.");
+          toast.info(tcoach("nothingChanged"), tcoach("nothingChangedBody"));
           return;
         }
-        toast.success("Review updated", "A fresh read on your last four weeks.");
+        toast.success(tt("reviewUpdated"), tcoach("reviewUpdatedBody"));
         router.refresh();
       } catch {
-        setError("Could not generate the review. Try again in a moment.");
+        setError(tcoach("generateFailed"));
       }
     });
   }
@@ -159,13 +164,13 @@ export function AiReviewCard({
         <div className="min-w-0">
           <p className="sf-eyebrow flex items-center gap-2">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            Coach review
+            {tcoach("reviewEyebrow")}
           </p>
           <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-            Four weeks of data — ready for your first review
+            {tcoach("firstReviewTitle")}
           </h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-fg-muted">
-            Weight trend, calorie adherence and per-lift progression, read together.
+            {tcoach("firstReviewBody")}
           </p>
           {error && <ErrorLine message={error} className="mt-3" />}
         </div>
@@ -175,7 +180,7 @@ export function AiReviewCard({
             loading={pending}
             icon={<Sparkles className="size-4" aria-hidden="true" />}
           >
-            Generate review
+            {tcoach("generateReview")}
           </Button>
         )}
       </section>
@@ -202,10 +207,10 @@ export function AiReviewCard({
         <div className="min-w-0">
           <p className="sf-eyebrow flex items-center gap-2">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            Coach review
+            {tcoach("reviewEyebrow")}
           </p>
           <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">
-            Your last review can&apos;t be displayed. Generating a new one will replace it.
+            {tcoach("cantDisplay")}
           </p>
           {error && <ErrorLine message={error} className="mt-3" />}
         </div>
@@ -216,7 +221,7 @@ export function AiReviewCard({
             variant="secondary"
             icon={<RefreshCw className="size-4" aria-hidden="true" />}
           >
-            Refresh review
+            {tcoach("refreshReview")}
           </Button>
         )}
       </section>
@@ -226,7 +231,7 @@ export function AiReviewCard({
   // --- The review ----------------------------------------------------------
 
   const verdict = VERDICT_META[content.verdict];
-  const stale = staleNote(review, ageDays, autoEligible);
+  const stale = staleNote(review, ageDays, autoEligible, tcoach);
 
   return (
     <motion.section
@@ -239,7 +244,7 @@ export function AiReviewCard({
         <div className="min-w-0">
           <p className="sf-eyebrow flex items-center gap-2">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            Coach review
+            {tcoach("reviewEyebrow")}
           </p>
           <h2 className="mt-2 font-display text-[19px] font-semibold leading-snug tracking-tight text-fg sm:text-[21px]">
             {content.headline}
@@ -251,7 +256,7 @@ export function AiReviewCard({
             verdict.className,
           )}
         >
-          {verdict.label}
+          {tcoach(verdict.labelKey)}
         </span>
       </div>
 
@@ -263,13 +268,13 @@ export function AiReviewCard({
 
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
         <FindingBlock
-          label="Nutrition"
+          label={tcoach("areaNutrition")}
           icon={UtensilsCrossed}
           finding={content.nutrition.finding}
           action={content.nutrition.action}
         />
         <FindingBlock
-          label="Training"
+          label={tcoach("areaTraining")}
           icon={Dumbbell}
           finding={content.training.finding}
           action={content.training.action}
@@ -293,7 +298,7 @@ export function AiReviewCard({
                   strokeWidth={1.85}
                 />
                 <div className="min-w-0">
-                  <p className="sf-eyebrow">{meta.label}</p>
+                  <p className="sf-eyebrow">{tcoach(meta.labelKey)}</p>
                   <p className="mt-1 text-[13px] leading-relaxed text-fg">{item.text}</p>
                 </div>
               </li>
@@ -316,8 +321,11 @@ export function AiReviewCard({
               review, so advice computed over a since-emptied window must never
               be able to read as current. */}
           <p className="sf-tabular font-mono text-[11px] leading-relaxed text-fg-faint">
-            Based on {formatDateShort(review.period_start)} – {formatDateShort(review.period_end)}
-            {ageDays !== null && ` · generated ${describeAge(ageDays)}`}
+            {tcoach("basedOn", {
+              from: formatDateShort(review.period_start, locale),
+              to: formatDateShort(review.period_end, locale),
+            })}
+            {ageDays !== null && tcoach("generatedAge", { age: describeAge(ageDays, tcoach) })}
           </p>
           {canRefresh && (
             <Button
@@ -327,7 +335,7 @@ export function AiReviewCard({
               variant={stale ? "secondary" : "ghost"}
               icon={<RefreshCw className="size-3.5" aria-hidden="true" />}
             >
-              Refresh review
+              {tcoach("refreshReview")}
             </Button>
           )}
         </div>
@@ -344,12 +352,38 @@ export function AiReviewCard({
  * The honest "log more" state. Deliberately carries no button that could reach
  * the API: there is nothing to review yet, so offering to try would be a lie.
  */
+/** Message keys a readiness gap token is allowed to name. */
+const GAP_KEYS = new Set([
+  "gapLogMealDays",
+  "gapRecordWorkouts",
+  "gapWeighIn",
+  "gapKeepLogging",
+]);
+
+/**
+ * Resolve a `<messageKey>:<count>` readiness token.
+ *
+ * Reviews stored before i18n landed hold finished English sentences rather than
+ * tokens, and those rows are never rewritten — anything that does not parse as a
+ * known key is printed as-is so an old checklist still reads, just in English.
+ */
+function resolveGap(gap: string, t: (key: string, values?: Record<string, number>) => string): string {
+  const [key, rawCount] = gap.split(":");
+  const count = Number(rawCount);
+  if (!key || !GAP_KEYS.has(key) || !Number.isFinite(count)) return gap;
+  return t(key, { count });
+}
+
 function ChecklistCard({ gaps, checkedOn }: { gaps: string[]; checkedOn: string | null }) {
+  const tcoach = useTranslations("coach");
+  const locale = useLocale();
+  const tn = useTranslations("nutrition");
+
   return (
     <EmptyState
       icon={Sparkles}
-      title="Your first review needs a little more"
-      description="Two of these three logs, spread over at least two weeks, and the coach can read your month honestly."
+      title={tcoach("notEnoughTitleShort")}
+      description={tcoach("notEnoughBody")}
       action={
         <div className="space-y-5">
           {gaps.length > 0 && (
@@ -360,7 +394,7 @@ function ChecklistCard({ gaps, checkedOn }: { gaps: string[]; checkedOn: string 
                     className="mt-1.5 size-1.5 shrink-0 rounded-full bg-fg-faint"
                     aria-hidden="true"
                   />
-                  {gap}
+                  {resolveGap(gap, tcoach)}
                 </li>
               ))}
             </ul>
@@ -373,20 +407,20 @@ function ChecklistCard({ gaps, checkedOn }: { gaps: string[]; checkedOn: string 
               variant="secondary"
               icon={<UtensilsCrossed className="size-4" aria-hidden="true" strokeWidth={1.85} />}
             >
-              Log a meal
+              {tn("logAMeal")}
             </ButtonLink>
             <ButtonLink
               href="/workouts/new"
               size="sm"
               icon={<Plus className="size-4" aria-hidden="true" strokeWidth={2.5} />}
             >
-              Start workout
+              {tcoach("startWorkout")}
             </ButtonLink>
           </div>
 
           {checkedOn && (
             <p className="sf-tabular font-mono text-[11px] text-fg-faint">
-              Checked {formatDateShort(checkedOn)}
+              {tcoach("checkedOn", { date: formatDateShort(checkedOn, locale) })}
             </p>
           )}
         </div>
@@ -460,18 +494,19 @@ function staleNote(
   review: AiReview,
   ageDays: number | null,
   autoEligible: boolean,
+  t: (key: string, values?: Record<string, string | number>) => string,
 ): string | null {
   if (ageDays !== null && ageDays >= REVIEW_STALE_DAYS) {
-    return `This review is ${ageDays} days old — your numbers have had time to move.`;
+    return t("staleAge", { days: ageDays });
   }
   if (autoEligible) {
-    return `Your goal changed to ${review.goal} since this review was written.`;
+    return t("staleGoal", { goal: review.goal });
   }
   return null;
 }
 
-function describeAge(days: number): string {
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
+function describeAge(days: number, t: (key: string, values?: Record<string, number>) => string): string {
+  if (days === 0) return t("ageToday");
+  if (days === 1) return t("ageYesterday");
+  return t("ageDaysAgo", { days });
 }

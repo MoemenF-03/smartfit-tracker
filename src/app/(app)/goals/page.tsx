@@ -14,12 +14,24 @@ import {
   PROTEIN_G_PER_KG,
 } from "@/lib/fitness";
 import { formatDateShort, formatNumber, formatSigned } from "@/lib/format";
+import { getLocale, getTranslations } from "next-intl/server";
+
 import { getGoalHistory } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Goals" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("goalsPage");
+  return { title: t("title") };
+}
 
 export default async function GoalsPage() {
   const { profile } = await requireOnboardedProfile();
+  const [t, tg, tm, ta, locale] = await Promise.all([
+    getTranslations("goalsPage"),
+    getTranslations("goals"),
+    getTranslations("macros"),
+    getTranslations("activity"),
+    getLocale(),
+  ]);
 
   const stats = {
     weightKg: Number(profile.weight_kg),
@@ -47,24 +59,27 @@ export default async function GoalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Goals"
-        title="Your numbers, derived"
-        description="Nothing here is a preset. Every figure below is calculated from your stats, and you can follow the arithmetic all the way down."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("subtitle")}
       />
 
       {/* Hero target */}
       <section className="sf-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6">
           <div>
-            <p className="sf-eyebrow">Daily target · {goal.label}</p>
+            <p className="sf-eyebrow">{t("dailyTarget", { goal: tg(goal.value) })}</p>
             <p className="sf-metric mt-2 text-[46px] leading-none text-fg sm:text-[54px]">
               {formatNumber(plan.targetCalories)}
               <span className="ml-2 font-sans text-base font-medium text-fg-faint">kcal</span>
             </p>
             <p className="mt-2.5 text-[13px] text-fg-muted">
               {plan.calorieDelta === 0
-                ? "Eating exactly at expenditure."
-                : `${formatSigned(plan.calorieDelta)} kcal against a TDEE of ${formatNumber(plan.tdee)}.`}
+                ? t("atExpenditure")
+                : t("againstTdee", {
+                    delta: formatSigned(plan.calorieDelta),
+                    tdee: formatNumber(plan.tdee, locale),
+                  })}
             </p>
           </div>
           <div className="grid size-14 place-items-center rounded-2xl border border-volt/30 bg-volt/10">
@@ -76,23 +91,26 @@ export default async function GoalsPage() {
         <ol className="divide-y divide-line border-t border-line">
           <Step
             index="01"
-            title="Basal metabolic rate"
+            title={t("step1")}
             formula={bmrFormula}
-            note={`Mifflin-St Jeor, ${profile.gender === "male" ? "male" : "female"} variant. The energy you'd burn doing nothing at all.`}
+            note={t("step1Note", { variant: t(profile.gender === "male" ? "male" : "female") })}
             result={`${formatNumber(plan.bmr)} kcal`}
           />
           <Step
             index="02"
-            title="Total daily energy expenditure"
+            title={t("step2")}
             formula={`${formatNumber(plan.bmr)} × ${activity.multiplier}`}
-            note={`${activity.label} — ${activity.description.toLowerCase()}.`}
+            note={t("step2Note", {
+              level: ta(profile.activity_level),
+              description: ta(`${profile.activity_level}Body`),
+            })}
             result={`${formatNumber(plan.tdee)} kcal`}
           />
           <Step
             index="03"
-            title={`Goal adjustment · ${goal.label}`}
+            title={t("step3", { goal: tg(goal.value) })}
             formula={`${formatNumber(plan.tdee)} ${plan.calorieDelta >= 0 ? "+" : "−"} ${Math.abs(plan.calorieDelta)}`}
-            note={goal.description}
+            note={tg(`${goal.value}Body`)}
             result={`${formatNumber(plan.targetCalories)} kcal`}
             accent
           />
@@ -101,35 +119,38 @@ export default async function GoalsPage() {
 
       {/* Macro split */}
       <section className="sf-card p-5 sm:p-6">
-        <p className="sf-eyebrow">Step 04 · Macro split</p>
+        <p className="sf-eyebrow">{t("macroStep")}</p>
         <h2 className="mt-1.5 font-display text-[17px] font-semibold tracking-tight text-fg">
-          Where those calories come from
+          {t("macroTitle")}
         </h2>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <MacroBreakdown
-            label="Protein"
+            label={tm("protein")}
             color={CHART_COLORS.protein}
             grams={plan.proteinG}
             kcal={proteinKcal}
             total={plan.targetCalories}
-            rule={`${PROTEIN_G_PER_KG} g × ${stats.weightKg} kg bodyweight`}
+            rule={t("proteinRule", { perKg: PROTEIN_G_PER_KG, weight: stats.weightKg })}
           />
           <MacroBreakdown
-            label="Fats"
+            label={tm("fats")}
             color={CHART_COLORS.fats}
             grams={plan.fatsG}
             kcal={fatKcal}
             total={plan.targetCalories}
-            rule={`${Math.round(FAT_CALORIE_SHARE * 100)}% of ${formatNumber(plan.targetCalories)} kcal ÷ 9`}
+            rule={t("fatRule", {
+              percent: Math.round(FAT_CALORIE_SHARE * 100),
+              target: formatNumber(plan.targetCalories, locale),
+            })}
           />
           <MacroBreakdown
-            label="Carbs"
+            label={tm("carbs")}
             color={CHART_COLORS.carbs}
             grams={plan.carbsG}
             kcal={carbKcal}
             total={plan.targetCalories}
-            rule="Remaining calories ÷ 4"
+            rule={t("carbRule")}
           />
         </div>
 
@@ -161,15 +182,15 @@ export default async function GoalsPage() {
       {/* History */}
       <section className="sf-card overflow-hidden">
         <div className="px-5 py-4 sm:px-6">
-          <p className="sf-eyebrow">Goal history</p>
+          <p className="sf-eyebrow">{t("history")}</p>
           <h2 className="mt-1 font-display text-[17px] font-semibold tracking-tight text-fg">
-            Every time the plan changed
+            {t("historyTitle")}
           </h2>
         </div>
 
         {history.length === 0 ? (
           <p className="border-t border-line px-5 py-10 text-center text-[13px] text-fg-muted sm:px-6">
-            Nothing recorded yet. Change your goal or update your stats and a snapshot lands here.
+            {t("historyEmpty")}
           </p>
         ) : (
           <ul className="divide-y divide-line border-t border-line">
@@ -180,9 +201,9 @@ export default async function GoalsPage() {
               >
                 <div>
                   <p className="text-[13.5px] font-medium text-fg">
-                    {goalMeta(entry.goal).label}
+                    {tg(entry.goal)}
                     <span className="ml-2 font-mono text-[11px] uppercase tracking-wider text-fg-faint">
-                      {formatDateShort(entry.created_at.slice(0, 10))}
+                      {formatDateShort(entry.created_at.slice(0, 10), locale)}
                     </span>
                   </p>
                   <p className="sf-tabular mt-1 font-mono text-[11.5px] text-fg-faint">

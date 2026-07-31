@@ -42,7 +42,7 @@ export async function createSession(payload: SessionPayload): Promise<ActionResu
   const name = payload.name.trim() || "Workout";
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.performedOn)) {
-    return { ok: false, error: "That date isn't valid." };
+    return { ok: false, error: "invalidDate" };
   }
 
   const exercises = payload.exercises
@@ -55,7 +55,7 @@ export async function createSession(payload: SessionPayload): Promise<ActionResu
   if (exercises.length === 0) {
     return {
       ok: false,
-      error: "Add at least one exercise with a completed set before finishing.",
+      error: "noSets",
     };
   }
 
@@ -63,7 +63,7 @@ export async function createSession(payload: SessionPayload): Promise<ActionResu
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!user) return { ok: false, error: "sessionExpired" };
 
   // (a) Resolve the template link. The FK does not enforce ownership — foreign
   // key lookups bypass RLS — so this re-select through the RLS-scoped client is
@@ -95,7 +95,7 @@ export async function createSession(payload: SessionPayload): Promise<ActionResu
     .single();
 
   if (sessionError || !session) {
-    return { ok: false, error: `Could not save the workout: ${sessionError?.message ?? "unknown error"}` };
+    return { ok: false, error: "saveFailed" };
   }
 
   const { data: insertedExercises, error: exerciseError } = await supabase
@@ -112,7 +112,7 @@ export async function createSession(payload: SessionPayload): Promise<ActionResu
 
   if (exerciseError || !insertedExercises) {
     await supabase.from("workout_sessions").delete().eq("id", session.id);
-    return { ok: false, error: `Could not save the exercises: ${exerciseError?.message ?? "unknown error"}` };
+    return { ok: false, error: "saveFailed" };
   }
 
   const byPosition = new Map(insertedExercises.map((row) => [row.position, row.id]));
@@ -133,7 +133,7 @@ export async function createSession(payload: SessionPayload): Promise<ActionResu
 
   if (setsError) {
     await supabase.from("workout_sessions").delete().eq("id", session.id);
-    return { ok: false, error: `Could not save the sets: ${setsError.message}` };
+    return { ok: false, error: "saveFailed" };
   }
 
   // (c) Usage counter, fire-and-forget. It runs here because redirect() below
@@ -176,10 +176,10 @@ export async function saveRestTarget(
   const { user } = await requireOnboardedProfile();
 
   const name = exerciseName.trim().slice(0, 80);
-  if (!name) return { ok: false, error: "Name that exercise before setting a rest target." };
+  if (!name) return { ok: false, error: "nameExercise" };
 
   if (!Number.isFinite(targetSeconds)) {
-    return { ok: false, error: "That rest target isn't a number." };
+    return { ok: false, error: "invalidRest" };
   }
 
   const supabase = await createClient();
@@ -195,7 +195,7 @@ export async function saveRestTarget(
     { onConflict: "user_id,exercise_key" },
   );
 
-  if (error) return { ok: false, error: `Could not save the rest target: ${error.message}` };
+  if (error) return { ok: false, error: "saveFailed" };
 
   return { ok: true };
 }
@@ -205,7 +205,7 @@ export async function deleteSession(id: string): Promise<ActionResult> {
   // Exercises and sets cascade from the session row.
   const { error } = await supabase.from("workout_sessions").delete().eq("id", id);
 
-  if (error) return { ok: false, error: `Could not delete the workout: ${error.message}` };
+  if (error) return { ok: false, error: "deleteFailed" };
 
   revalidateWorkouts();
   return { ok: true };

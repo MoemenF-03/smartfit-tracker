@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import createNextIntlPlugin from "next-intl/plugin";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -11,4 +12,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, "."),
 };
 
-export default nextConfig;
+// Points next-intl at src/i18n/request.ts. No routing config is passed on
+// purpose — the locale lives in a cookie and URLs are never rewritten.
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+
+export default withNextIntl(nextConfig);

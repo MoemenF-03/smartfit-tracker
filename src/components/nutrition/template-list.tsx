@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookmarkPlus, Pencil, Trash2 } from "lucide-react";
@@ -41,6 +42,10 @@ export function TemplateList({
   todaysMeals: Meal[];
 }) {
   const router = useRouter();
+  const tpl = useTranslations("templates");
+  const tc = useTranslations("common");
+  const tt = useTranslations("toasts");
+  const tn = useTranslations("nutrition");
   const toast = useToast();
   const [pending, startTransition] = useTransition();
 
@@ -67,7 +72,7 @@ export function TemplateList({
       const result = await renameMealTemplate(template.id, renameValue);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors);
-        toast.error("Couldn't rename", result.error);
+        toast.error(tt("saveFailed"), tt(result.error));
         return;
       }
       setFieldErrors(undefined);
@@ -82,9 +87,9 @@ export function TemplateList({
       applyOptimistic(template.id);
       const result = await deleteMealTemplate(template.id);
       if (!result.ok) {
-        toast.error("Couldn't delete", result.error);
+        toast.error(tt("deleteFailed"), tt(result.error));
       } else {
-        toast.success("Template deleted", template.name);
+        toast.success(tt("templateDeleted"), template.name);
       }
       router.refresh();
     });
@@ -95,14 +100,14 @@ export function TemplateList({
     router.refresh();
 
     if (outcome.inserted === 0) {
-      toast.info("Nothing to add", `Every item in ${template.name} was already logged today.`);
+      toast.info(tpl("nothingToAdd"), tpl("alreadyLoggedToday", { name: template.name }));
       return;
     }
     toast.success(
-      "Template applied",
+      tpl("templateApplied"),
       outcome.mode === "replace"
-        ? `${outcome.replaced} removed · ${outcome.inserted} added to today.`
-        : `${outcome.inserted} ${outcome.inserted === 1 ? "meal" : "meals"} added to today.`,
+        ? tpl("replacedSummary", { removed: outcome.replaced, added: outcome.inserted })
+        : tpl("addedSummary", { count: outcome.inserted }),
     );
   }
 
@@ -111,9 +116,9 @@ export function TemplateList({
       {rows.length === 0 ? (
         <EmptyState
           icon={BookmarkPlus}
-          title="No templates yet"
-          description="Save a day you were happy with and reuse it in one tap — or build a meal you eat every week."
-          action={<ButtonLink href="/nutrition/templates/new">Build a template</ButtonLink>}
+          title={tpl("noTemplates")}
+          description={tpl("noTemplatesBodyMeal")}
+          action={<ButtonLink href="/nutrition/templates/new">{tpl("newTemplate")}</ButtonLink>}
         />
       ) : (
         <div className="space-y-3">
@@ -122,7 +127,7 @@ export function TemplateList({
               {rows.length} {rows.length === 1 ? "template" : "templates"}
             </p>
             <ButtonLink href="/nutrition/templates/new" variant="secondary" size="sm">
-              New template
+              {tpl("newTemplateShort")}
             </ButtonLink>
           </div>
 
@@ -148,7 +153,7 @@ export function TemplateList({
                           {template.name}
                         </h2>
                         <span className="shrink-0 rounded-md border border-line bg-ink-850 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-fg-faint">
-                          {template.kind === "day" ? "Full day" : "Meal"}
+                          {template.kind === "day" ? tpl("badgeDay") : tpl("badgeMeal")}
                         </span>
                       </div>
                       <p className="sf-tabular mt-1 font-mono text-[11.5px] text-fg-faint">
@@ -157,13 +162,13 @@ export function TemplateList({
                         {Math.round(totals.carbsG)}C · {Math.round(totals.fatsG)}F
                       </p>
                       <p className="mt-1 text-[11.5px] text-fg-faint">
-                        {lastUsedLabel(template.last_used_on, today)}
+                        {lastUsedLabel(template.last_used_on, today, tpl)}
                       </p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
                       <Button size="sm" onClick={() => setApplying(template)} disabled={pending}>
-                        Use for today
+                        {tpl("useForToday")}
                       </Button>
                       <IconAction
                         label={`Rename ${template.name}`}
@@ -173,7 +178,7 @@ export function TemplateList({
                         <Pencil className="size-3.5" aria-hidden="true" />
                       </IconAction>
                       <IconAction
-                        label={`Delete ${template.name}`}
+                        label={tn("deleteMealAria", { name: template.name })}
                         onClick={() => setConfirmTarget(template)}
                         disabled={pending}
                         danger
@@ -210,23 +215,23 @@ export function TemplateList({
       <Modal
         open={renaming !== null}
         onClose={() => setRenaming(null)}
-        title="Rename template"
+        title={tpl("renameTemplate")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setRenaming(null)} disabled={pending}>
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button
               onClick={() => renaming && handleRename(renaming)}
               loading={pending}
             >
-              Save
+              {tc("save")}
             </Button>
           </>
         }
       >
         <Input
-          label="Template name"
+          label={tpl("templateName")}
           value={renameValue}
           onChange={(event) => setRenameValue(event.target.value)}
           error={fieldErrors?.name}
@@ -237,9 +242,9 @@ export function TemplateList({
         open={confirmTarget !== null}
         onClose={() => setConfirmTarget(null)}
         onConfirm={() => confirmTarget && handleDelete(confirmTarget)}
-        title="Delete this template?"
+        title={tpl("deleteTitle")}
         // True because meals are copied on apply, never linked back to the row.
-        description={`“${confirmTarget?.name ?? ""}” will be removed. Meals you already logged from it stay exactly where they are.`}
+        description={tpl("deleteMealTemplateBody", { name: confirmTarget?.name ?? "" })}
       />
     </>
   );
@@ -275,10 +280,14 @@ function IconAction({
   );
 }
 
-function lastUsedLabel(lastUsedOn: string | null, today: string): string {
-  if (!lastUsedOn) return "Never used";
+function lastUsedLabel(
+  lastUsedOn: string | null,
+  today: string,
+  tpl: (key: string, values?: Record<string, string>) => string,
+): string {
+  if (!lastUsedOn) return tpl("neverUsed");
   // Checked against the server's date first: formatDateRelative decides "Today"
   // off the browser clock, which can disagree with the profile timezone.
-  if (lastUsedOn === today) return "Used today";
-  return `Last used ${formatDateRelative(lastUsedOn).toLowerCase()}`;
+  if (lastUsedOn === today) return tpl("usedToday");
+  return tpl("lastUsedOn", { when: formatDateRelative(lastUsedOn).toLowerCase() });
 }

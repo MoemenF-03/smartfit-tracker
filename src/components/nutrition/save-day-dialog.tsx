@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
 import { createMealTemplateFromDate } from "@/app/(app)/nutrition/templates/actions";
@@ -33,7 +34,11 @@ export function SaveDayDialog({
   meals: Meal[];
 }) {
   const router = useRouter();
+  const tt = useTranslations("toasts");
+  const locale = useLocale();
   const toast = useToast();
+  const tpl = useTranslations("templates");
+  const tc = useTranslations("common");
   const [pending, startTransition] = useTransition();
 
   const [name, setName] = useState("");
@@ -42,7 +47,7 @@ export function SaveDayDialog({
 
   useEffect(() => {
     if (!open) return;
-    setName(`${formatDateShort(date)} day`);
+    setName(tpl("dayNameDefault", { date: formatDateShort(date, locale) }));
     setNote("");
     setFieldErrors(undefined);
   }, [open, date]);
@@ -55,16 +60,13 @@ export function SaveDayDialog({
 
       if (!result.ok) {
         setFieldErrors(result.fieldErrors);
-        toast.error("Couldn't save the day", result.error);
+        toast.error(tt("saveFailed"), tt(result.error));
         return;
       }
 
       setFieldErrors(undefined);
       onClose();
-      toast.success(
-        "Template saved",
-        `${meals.length} ${meals.length === 1 ? "item" : "items"} captured — use it from the Templates button.`,
-      );
+      toast.success(tpl("templateSaved"), tpl("itemsCaptured", { count: meals.length }));
       router.refresh();
     });
   }
@@ -73,39 +75,39 @@ export function SaveDayDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title="Save this day as a template"
-      description="Everything logged on this date, ready to drop onto another one."
+      title={tpl("saveThisDay")}
+      description={tpl("saveThisDayBody")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button onClick={save} loading={pending} disabled={meals.length === 0}>
-            Save template
+            {tpl("saveTemplate")}
           </Button>
         </>
       }
     >
       <div className="space-y-5">
         <Input
-          label="Template name"
+          label={tpl("templateName")}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="High-protein rest day"
+          placeholder={tpl("namePlaceholder")}
           error={fieldErrors?.name}
         />
 
         <Textarea
-          label="Note"
+          label={tpl("note")}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           rows={2}
-          placeholder="Optional — what made this day worth repeating."
+          placeholder={tpl("notesPlaceholder")}
         />
 
         <div className="rounded-xl border border-line bg-ink-850/60 p-3.5">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="sf-eyebrow">What gets saved</p>
+            <p className="sf-eyebrow">{tpl("whatGetsSaved")}</p>
             <p className="sf-tabular font-mono text-[11.5px] text-fg-faint">
               {formatNumber(totals.calories)} kcal · {Math.round(totals.proteinG)}P ·{" "}
               {Math.round(totals.carbsG)}C · {Math.round(totals.fatsG)}F
